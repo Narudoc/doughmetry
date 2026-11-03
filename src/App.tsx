@@ -312,6 +312,9 @@ export default function App() {
           <a href={`${import.meta.env.BASE_URL}support.html`} className={FOOTER_LINK}>
             지원&nbsp;<i lang="en">Support</i>
           </a>
+          <a href="https://apps.apple.com/app/id6827977830" className={FOOTER_LINK}>
+            iPhone·iPad 앱&nbsp;<i lang="en">App Store</i>
+          </a>
           <a href="https://github.com/Narudoc/doughmetry" className={FOOTER_LINK}>
             GitHub
           </a>

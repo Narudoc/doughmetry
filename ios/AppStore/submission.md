@@ -564,7 +564,7 @@ Apple 도움말 기준 진행 표시줄은 `1 앱 내 제어 및 기능` → 콘
 1. `앱 > 도우메트리: 사워도우 계산기 > 1.0` 페이지 상단 `이 버전 출시 (Release This Version)` → `출시 (Release)`.
 2. `배포 준비됨`이 되면 아이폰·아이패드 App Store에서 `도우메트리: 사워도우 계산기` 검색 → 페이지·스크린샷(아이패드에서는 13형 세트)·`데이터가 수집되지 않음` 라벨 확인. 영어로는 `Doughmetry` 검색(미국 계정이 없으면 웹 `apps.apple.com/us/…`·`/gb/…`에서 영어 페이지 확인).
 3. TestFlight 빌드는 그대로 90일 유지되지만 스토어 버전을 설치하면 TestFlight 설치본을 대체한다(데이터 유지).
-4. 스토어 링크 연결 (새 빌드·웹 배포 필요): `ios/Doughmetry/AppLinks.swift`의 `appStoreID`에 ASC `Apple ID`(숫자)를 넣으면 설정의 앱 평가·공유 행이 나타난다(다음 업데이트에 포함). 웹은 `public/support.html`의 "출시 예정 (coming soon)"을 App Store 링크로 바꾸고, `src/App.tsx` 푸터에 네 번째 링크(App Store)를 더하고, `index.html`에 `<meta name="apple-itunes-app" content="app-id=…">`를 넣은 뒤 3-2대로 푸시·확인한다.
+4. 스토어 링크 연결 (새 빌드·웹 배포 필요): `ios/Doughmetry/AppLinks.swift`의 `appStoreID`에 ASC `Apple ID`(숫자)를 넣으면 설정의 앱 평가·공유 행이 나타난다(다음 업데이트에 포함). 웹은 `public/support.html`의 "출시 예정 (coming soon)"을 App Store 링크로 바꾸고, `src/App.tsx` 푸터에 네 번째 링크(App Store)를 더하고, `index.html`에 `<meta name="apple-itunes-app" content="app-id=…">`를 넣은 뒤 3-2대로 푸시·확인한다. — 1.0 출시(2026-11-03) 뒤 네 곳 모두 `6827977830`으로 채움. 앱 쪽 평가·공유 행은 그다음 빌드부터 보인다.
 
 ### 7-3. 거절되면
 

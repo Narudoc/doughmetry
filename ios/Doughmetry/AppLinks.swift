@@ -7,8 +7,9 @@ enum AppLinks {
     static let privacy = URL(string: "https://narudoc.github.io/doughmetry/privacy.html")!
     static let support = URL(string: "https://narudoc.github.io/doughmetry/support.html")!
 
-    /// App Store Connect의 Apple ID(숫자) — 앱 레코드를 만든 뒤에 채운다. nil이면 평가·공유 행을 숨긴다
-    static let appStoreID: String? = nil
+    /// App Store Connect의 Apple ID(숫자) — 웹의 support.html·푸터(App.tsx)·index.html `apple-itunes-app`과 같은 값.
+    /// nil이면 평가·공유 행을 숨긴다
+    static let appStoreID: String? = "6827977830"
 
     static var appStore: URL? {
         appStoreID.flatMap { URL(string: "https://apps.apple.com/app/id\($0)") }
