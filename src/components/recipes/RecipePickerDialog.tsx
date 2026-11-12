@@ -2,25 +2,38 @@ import { useId, useMemo, useState } from 'react';
 import { computeStats } from '../../lib/dough';
 import type { Precision } from '../../lib/format';
 import { fmtGrams, fmtPct } from '../../lib/format';
+import { L, LF } from '../../lib/i18n';
 import type { PickerSectionKind } from '../../lib/recipePicker';
 import { pickerSections } from '../../lib/recipePicker';
 import { doughInputFromRecipe } from '../../state';
 import type { Recipe } from '../../types';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { useLang } from '../ui/Lang';
 
-const SECTION_TITLE: Record<PickerSectionKind, string> = {
-  recent: '최근',
-  all: '전체 (가나다순)',
-  saved: '저장된 레시피',
-  results: '검색 결과',
-};
+function sectionTitle(kind: PickerSectionKind): string {
+  switch (kind) {
+    case 'recent':
+      return L('최근');
+    case 'all':
+      return L('전체 (가나다순)');
+    case 'saved':
+      return L('저장된 레시피');
+    case 'results':
+      return L('검색 결과');
+  }
+}
 
 /** 레시피 목록 카드의 요약 줄 — 총 수분율 · 총 반죽 무게 · 르방 */
 export function recipeSummaryText(recipe: Recipe, precision: Precision): string {
   const stats = computeStats(doughInputFromRecipe(recipe));
-  const levainLabel = recipe.levain.type === 'liquide' ? '리퀴드' : '뒤흐';
-  return `수분율 ${fmtPct(stats.hydrationPct)} · ${fmtGrams(stats.doughWeight, precision)} g · 르방 ${levainLabel} ${(recipe.levain.hydration * 100).toFixed(0)}%`;
+  const levainLabel = recipe.levain.type === 'liquide' ? L('리퀴드') : L('뒤흐');
+  return LF(
+    '수분율 %@ · %@ g · 르방 %@',
+    fmtPct(stats.hydrationPct),
+    fmtGrams(stats.doughWeight, precision),
+    `${levainLabel} ${(recipe.levain.hydration * 100).toFixed(0)}%`,
+  );
 }
 
 interface Props {
@@ -40,8 +53,8 @@ export function RecipePickerDialog({ open, onClose, recipes, precision, onPick, 
     <Dialog
       open={open}
       onClose={onClose}
-      title="레시피 불러오기"
-      footer={<Button onClick={onClose}>취소</Button>}
+      title={L('레시피 불러오기')}
+      footer={<Button onClick={onClose}>{L('취소')}</Button>}
     >
       <PickerBody recipes={recipes} precision={precision} onPick={onPick} topAction={topAction} />
     </Dialog>
@@ -67,9 +80,11 @@ const rowButton =
 function PickerBody({ recipes, precision, onPick, topAction }: Omit<Props, 'open' | 'onClose'>) {
   const [query, setQuery] = useState('');
   const sections = useMemo(() => pickerSections(recipes, query), [recipes, query]);
+  const lang = useLang();
   const summaries = useMemo(
     () => new Map(recipes.map((r) => [r.id, recipeSummaryText(r, precision)])),
-    [recipes, precision],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recipes, precision, lang],
   );
   const idBase = useId();
   const trimmed = query.trim();
@@ -98,8 +113,8 @@ function PickerBody({ recipes, precision, onPick, topAction }: Omit<Props, 'open
             autoComplete="off"
             spellCheck={false}
             value={query}
-            placeholder="이름·태그 검색"
-            aria-label="이름·태그 검색"
+            placeholder={L('이름·태그 검색')}
+            aria-label={L('이름·태그 검색')}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               // 검색어가 있으면 Esc는 검색어만 지운다 — 다이얼로그는 빈 칸에서 한 번 더 눌러 닫는다
@@ -124,7 +139,7 @@ function PickerBody({ recipes, precision, onPick, topAction }: Omit<Props, 'open
           </button>
         )}
         {recipes.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-ink/70">저장된 레시피가 없습니다.</p>
+          <p className="px-3 py-6 text-center text-sm text-ink/70">{L('저장된 레시피가 없습니다.')}</p>
         ) : (
           sections.map((section) =>
             section.kind === 'results' && section.recipes.length === 0 ? (
@@ -145,7 +160,7 @@ function PickerBody({ recipes, precision, onPick, topAction }: Omit<Props, 'open
                   <circle cx="8.5" cy="8.5" r="5.5" />
                   <path d="m13 13 4 4" />
                 </svg>
-                <p className="[overflow-wrap:anywhere]">'{trimmed}'에 대한 결과 없음</p>
+                <p className="[overflow-wrap:anywhere]">{LF("'%@'에 대한 결과 없음", trimmed)}</p>
               </div>
             ) : (
               <section key={section.kind} aria-labelledby={`${idBase}-${section.kind}`}>
@@ -153,7 +168,7 @@ function PickerBody({ recipes, precision, onPick, topAction }: Omit<Props, 'open
                   id={`${idBase}-${section.kind}`}
                   className="sticky top-0 z-10 border-b border-line bg-paper px-3 py-1.5 text-xs font-semibold text-bottle/80"
                 >
-                  {SECTION_TITLE[section.kind]}
+                  {sectionTitle(section.kind)}
                 </h3>
                 <ul className="divide-y divide-line">
                   {section.recipes.map((r) => (

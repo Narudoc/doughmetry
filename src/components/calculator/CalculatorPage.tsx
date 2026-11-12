@@ -3,20 +3,21 @@ import type { RecipesApi } from '../../hooks/useRecipes';
 import { computeStats, scaleDough } from '../../lib/dough';
 import { ficheText } from '../../lib/fiche';
 import { fmtGrams } from '../../lib/format';
+import { L, LF } from '../../lib/i18n';
 import { newId } from '../../lib/id';
 import { canShareText, shareOrCopy } from '../../lib/share';
 import type { CalcState, ConverterDough } from '../../state';
 import {
-  CALC_STATUS_LABEL,
-  LOAD_OVER_DIRTY_PROMPT,
-  NEW_CALC_PROMPT,
   calcSaveStatus,
   calcStateAfterSave,
   calcStateFromRecipe,
+  calcStatusLabel,
   converterDoughFromCalc,
   currentDoughInput,
   currentPieces,
   isCalcDirty,
+  loadOverDirtyPrompt,
+  newCalcPrompt,
   overwriteTarget,
   resetCalcState,
   targetSpecFromForm,
@@ -89,7 +90,7 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
   const canShare = canShareText();
   const shareFiche = () =>
     shareOrCopy(
-      state.name.trim() || '배합표',
+      state.name.trim() || L('배합표'),
       ficheText(state.name, dough, stats, { pieces, precision, basis }),
       toast,
     );
@@ -97,18 +98,18 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
   const startNew = (empty: boolean) => {
     onChange(resetCalcState(empty));
     setNewOpen(false);
-    toast('새 배합을 시작했습니다');
+    toast(L('새 배합을 시작했습니다'));
   };
 
   /** 저장하지 않은 입력이 있으면 덮어쓰기 전에 묻는다 (iOS calcIsDirty 확인과 같다) */
   const confirmLoad = () =>
-    !isCalcDirty(state, api.recipes) || window.confirm(LOAD_OVER_DIRTY_PROMPT);
+    !isCalcDirty(state, api.recipes) || window.confirm(loadOverDirtyPrompt());
 
   const loadRecipe = (r: Recipe) => {
     if (!confirmLoad()) return;
     onChange(calcStateFromRecipe(r));
     setPickerOpen(false);
-    toast(`'${r.name}' 레시피를 불러왔습니다`);
+    toast(LF("'%@' 레시피를 불러왔습니다", r.name));
   };
 
   // 모드 B에서 목표 조합이 물리적으로 불가능한 경우 (첨가 물/밀가루 음수)
@@ -140,7 +141,7 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
     // 저장소에 쓰지 못했으면 실패 알림만 남기고 계산기는 저장하지 않은 입력 그대로 둔다
     if (!api.save(recipe)) return;
     onChange(calcStateAfterSave(state, { name: data.name, id }, api.recipes));
-    toast(overwrite ? '레시피를 덮어썼습니다' : '새 레시피로 저장했습니다');
+    toast(overwrite ? L('레시피를 덮어썼습니다') : L('새 레시피로 저장했습니다'));
   };
 
   return (
@@ -149,27 +150,27 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
         <div className="no-print space-y-5">
           <div className="flex flex-wrap items-end gap-3">
             <Segmented<'A' | 'B'>
-              ariaLabel="입력 모드"
+              ariaLabel={L('입력 모드')}
               value={state.mode}
               onChange={(mode) => onChange({ ...state, mode })}
               options={[
-                { value: 'A', label: '재료 입력 (모드 A)' },
-                { value: 'B', label: '목표 역산 (모드 B)' },
+                { value: 'A', label: L('재료 입력 (모드 A)') },
+                { value: 'B', label: L('목표 역산 (모드 B)') },
               ]}
             />
             {api.recipes.length > 0 && (
-              <Button onClick={() => setPickerOpen(true)}>저장된 레시피 불러오기</Button>
+              <Button onClick={() => setPickerOpen(true)}>{L('저장된 레시피 불러오기')}</Button>
             )}
             <Button variant="ghost" onClick={() => setNewOpen(true)}>
-              새 배합
+              {L('새 배합')}
             </Button>
           </div>
           <div>
             <TextField
-              label="레시피 이름"
+              label={L('레시피 이름')}
               value={state.name}
               onChange={(name) => onChange({ ...state, name })}
-              placeholder="예: 캉파뉴"
+              placeholder={L('예: 캉파뉴')}
               describedBy={statusId}
             />
             <p
@@ -181,7 +182,7 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
               {saveStatus === 'edited' && (
                 <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-bottle" />
               )}
-              {CALC_STATUS_LABEL[saveStatus]}
+              {calcStatusLabel(saveStatus)}
             </p>
           </div>
           {state.mode === 'A' ? (
@@ -195,14 +196,14 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
               />
               <div className="flex flex-wrap items-end gap-3">
                 <NumberField
-                  label="분할 개수 (0 = 사용 안 함)"
-                  unit="개"
+                  label={L('분할 개수 (0 = 사용 안 함)')}
+                  unit={L('개')}
                   value={state.pieces}
                   onChange={(p) => onChange({ ...state, pieces: p })}
                   className="max-w-[200px]"
                 />
                 <Button disabled={!(stats.doughWeight > 0)} onClick={() => setScaleOpen(true)}>
-                  배율 조정
+                  {L('배율 조정')}
                 </Button>
               </div>
             </>
@@ -233,11 +234,13 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
             <div className="rounded border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
               {negativeWater && (
                 <p>
-                  이 조합에서는 첨가 물이 음수({fmtGrams(dough.water, precision)} g)가 됩니다. PFF를
-                  낮추거나 총 수분율을 높이세요.
+                  {LF(
+                    '이 조합에서는 첨가 물이 음수(%@ g)가 됩니다. PFF를 낮추거나 총 수분율을 높이세요.',
+                    fmtGrams(dough.water, precision),
+                  )}
                 </p>
               )}
-              {negativeFlour && <p>르방 속 밀가루가 총 밀가루를 초과합니다. PFF를 낮추세요.</p>}
+              {negativeFlour && <p>{L('르방 속 밀가루가 총 밀가루를 초과합니다. PFF를 낮추세요.')}</p>}
             </div>
           )}
           <div className="flex flex-wrap gap-2">
@@ -246,18 +249,18 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
               disabled={negativeWater || negativeFlour}
               onClick={() => setSaveOpen(true)}
             >
-              레시피 저장
+              {L('레시피 저장')}
             </Button>
             <Button
               disabled={negativeWater || negativeFlour}
               onClick={() => onSendToConverter(converterDoughFromCalc(state, api.recipes))}
             >
-              변환기로 보내기
+              {L('변환기로 보내기')}
             </Button>
             <Button disabled={negativeWater || negativeFlour} onClick={() => void shareFiche()}>
-              {canShare ? '공유' : '텍스트 복사'}
+              {canShare ? L('공유') : L('텍스트 복사')}
             </Button>
-            <Button onClick={() => window.print()}>인쇄</Button>
+            <Button onClick={() => window.print()}>{L('인쇄')}</Button>
           </div>
         </div>
       </div>
@@ -302,26 +305,26 @@ export function CalculatorPage({ state, onChange, settings, api, onSendToConvert
         precision={precision}
         onApply={(factor, p) => {
           onChange({ ...state, input: scaleDough(state.input, factor), pieces: p ?? state.pieces });
-          toast('배율을 적용했습니다');
+          toast(L('배율을 적용했습니다'));
         }}
       />
 
       <Dialog
         open={newOpen}
         onClose={() => setNewOpen(false)}
-        title="새 배합"
+        title={L('새 배합')}
         footer={
           <>
-            <Button onClick={() => setNewOpen(false)}>취소</Button>
-            <Button onClick={() => startNew(false)}>예시 배합으로 시작 (캉파뉴)</Button>
+            <Button onClick={() => setNewOpen(false)}>{L('취소')}</Button>
+            <Button onClick={() => startNew(false)}>{L('예시 배합으로 시작 (캉파뉴)')}</Button>
             <Button variant={newOverDirty ? 'danger' : 'primary'} onClick={() => startNew(true)}>
-              빈 배합으로 시작
+              {L('빈 배합으로 시작')}
             </Button>
           </>
         }
       >
         <p className="text-sm text-ink/80">
-          {newOverDirty ? NEW_CALC_PROMPT : '빈 배합 또는 예시 배합으로 새로 시작합니다.'}
+          {newOverDirty ? newCalcPrompt() : L('빈 배합 또는 예시 배합으로 새로 시작합니다.')}
         </p>
       </Dialog>
 

@@ -2,6 +2,7 @@ import type { DoughInput, DoughStats } from '../../lib/dough';
 import { addedFlourTotal } from '../../lib/dough';
 import type { Precision } from '../../lib/format';
 import { fmtGrams, fmtPct } from '../../lib/format';
+import { L } from '../../lib/i18n';
 
 interface Props {
   stats: DoughStats;
@@ -21,10 +22,10 @@ function solvedItems(d: DoughInput, precision: Precision): Array<[string, string
   const g = (x: number) => `${fmtGrams(x, precision)} g`;
   const negative = (x: number) => x < -1e-9;
   return [
-    ['밀가루', g(addedFlourTotal(d)), d.flours.some((f) => negative(f.grams)) ? 'danger' : 'result'],
-    ['물', g(d.water), negative(d.water) ? 'danger' : 'result'],
-    ['소금', g(d.salt), 'result'],
-    ['르방', g(d.levain.grams), 'result'],
+    [L('밀가루'), g(addedFlourTotal(d)), d.flours.some((f) => negative(f.grams)) ? 'danger' : 'result'],
+    [L('물'), g(d.water), negative(d.water) ? 'danger' : 'result'],
+    [L('소금'), g(d.salt), 'result'],
+    [L('르방'), g(d.levain.grams), 'result'],
   ];
 }
 
@@ -36,12 +37,12 @@ export function SummaryBar({ stats, pieces, precision, solved, infeasible = fals
   const items: Array<[string, string, Tone?]> = solved
     ? solvedItems(solved, precision)
     : [
-        ['총 수분율', fmtPct(stats.hydrationPct), 'result'],
-        ['총 반죽', `${fmtGrams(stats.doughWeight, precision)} g`],
+        [L('총 수분율'), fmtPct(stats.hydrationPct), 'result'],
+        [L('총 반죽'), `${fmtGrams(stats.doughWeight, precision)} g`],
         ['PFF', fmtPct(stats.pffPct)],
       ];
   if (!solved && pieces && pieces > 0) {
-    items.push(['개당', `${fmtGrams(stats.doughWeight / pieces, precision)} g`]);
+    items.push([L('개당'), `${fmtGrams(stats.doughWeight / pieces, precision)} g`]);
   }
 
   return (
@@ -71,7 +72,8 @@ export function SummaryBar({ stats, pieces, precision, solved, infeasible = fals
           ))}
         </span>
         <span className="sr-only">
-          {infeasible ? '— 목표 조합이 불가능합니다 ' : ''}— 눌러서 결과와 배합표 보기
+          {infeasible ? `${L('— 목표 조합이 불가능합니다')} ` : ''}
+          {L('— 눌러서 결과와 배합표 보기')}
         </span>
         <span aria-hidden="true" className="shrink-0 text-xs text-bottle">
           ▲

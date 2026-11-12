@@ -1,8 +1,10 @@
 import { DEFAULT_LEVAIN_HYDRATION, levainTypeFor } from '../../lib/dough';
 import type { Precision } from '../../lib/format';
 import { fmtGrams, fmtPct } from '../../lib/format';
+import { L, LF } from '../../lib/i18n';
 import type { Levain, LevainType } from '../../types';
 import { Fr } from '../ui/Fr';
+import { LR } from '../ui/Lang';
 import { Segmented } from '../ui/Segmented';
 import { NumberField, TextField } from '../ui/fields';
 
@@ -29,7 +31,7 @@ export function LevainControl({
   return (
     <div className="space-y-3">
       <Segmented<LevainType>
-        ariaLabel="르방 타입"
+        ariaLabel={L('르방 타입')}
         value={levain.type}
         onChange={(type) =>
           onChange({ ...levain, type, hydration: DEFAULT_LEVAIN_HYDRATION[type] })
@@ -37,25 +39,17 @@ export function LevainControl({
         options={[
           {
             value: 'liquide',
-            label: (
-              <span>
-                리퀴드 <Fr>liquide</Fr> 100%
-              </span>
-            ),
+            label: <span>{LR('리퀴드 %@ 100%', <Fr>liquide</Fr>)}</span>,
           },
           {
             value: 'dur',
-            label: (
-              <span>
-                뒤흐 <Fr>dur</Fr> 50%
-              </span>
-            ),
+            label: <span>{LR('뒤흐 %@ 50%', <Fr>dur</Fr>)}</span>,
           },
         ]}
       />
       <div className="grid grid-cols-2 gap-3">
         <NumberField
-          label="르방 수분율"
+          label={L('르방 수분율')}
           unit="%"
           min={1}
           value={levain.hydration * 100}
@@ -64,31 +58,33 @@ export function LevainControl({
           }
         />
         <NumberField
-          label="르방 양"
+          label={L('르방 양')}
           unit="g"
           value={levain.grams}
           onChange={(grams) => onChange({ ...levain, grams })}
         />
       </div>
       <TextField
-        label="르방 밀가루 (표시용)"
+        label={L('르방 밀가루 (표시용)')}
         value={levain.flourName ?? ''}
         onChange={(flourName) => onChange({ ...levain, flourName: flourName || undefined })}
-        placeholder="예: T65"
+        placeholder={L('예: T65')}
       />
       <p className="text-xs tabular-nums text-ink/70">
-        {basisAdded ? (
-          <>
-            속 밀가루 {fmtGrams(breakdown.flour, precision)} g · 속 물{' '}
-            {fmtGrams(breakdown.water, precision)} g · 첨가 밀가루 대비 르방 {fmtPct(levainPct)}{' '}
-            (PFF {fmtPct(pff)})
-          </>
-        ) : (
-          <>
-            속 밀가루 {fmtGrams(breakdown.flour, precision)} g (PFF {fmtPct(pff)}) · 속 물{' '}
-            {fmtGrams(breakdown.water, precision)} g
-          </>
-        )}
+        {basisAdded
+          ? LF(
+              '속 밀가루 %@ g · 속 물 %@ g · 첨가 밀가루 대비 르방 %@ (PFF %@)',
+              fmtGrams(breakdown.flour, precision),
+              fmtGrams(breakdown.water, precision),
+              fmtPct(levainPct),
+              fmtPct(pff),
+            )
+          : LF(
+              '속 밀가루 %@ g (PFF %@) · 속 물 %@ g',
+              fmtGrams(breakdown.flour, precision),
+              fmtPct(pff),
+              fmtGrams(breakdown.water, precision),
+            )}
       </p>
     </div>
   );

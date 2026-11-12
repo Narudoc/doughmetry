@@ -3,6 +3,7 @@ import type { RecipesApi } from '../../hooks/useRecipes';
 import type { DoughInput } from '../../lib/dough';
 import type { Precision } from '../../lib/format';
 import { fmtDate } from '../../lib/format';
+import { L, LF, LN } from '../../lib/i18n';
 import { newId } from '../../lib/id';
 import { OCR_FIRST_DOWNLOAD_MB, OcrError, recognizeImage, type OcrPhase } from '../../lib/ocr';
 import { cleanForParsing, parseRecipeText } from '../../lib/recipeParser';
@@ -10,6 +11,7 @@ import { OCR_READY_KEY, backupNudge, exportJson, importJson, loadJson, saveJson 
 import type { Recipe, Settings } from '../../types';
 import { Button } from '../ui/Button';
 import { ConfirmDialog, Dialog, PromptDialog } from '../ui/Dialog';
+import { useLang } from '../ui/Lang';
 import { TextField } from '../ui/fields';
 import { ImportReviewDialog, type ImportedDraft } from './ImportReviewDialog';
 import { recipeSummaryText } from './RecipePickerDialog';
@@ -64,7 +66,7 @@ export function RecipesPage({
 
   // 어느 탭에서 저장했든 여기서 알린다 — 이 페이지는 다른 탭을 보는 동안에도 마운트되어 있다
   useEffect(() => {
-    if (api.writeFailCount > 0) toast('저장 공간에 쓰지 못했습니다 — JSON으로 내보내 백업하세요');
+    if (api.writeFailCount > 0) toast(L('저장 공간에 쓰지 못했습니다 — JSON으로 내보내 백업하세요'));
   }, [api.writeFailCount, toast]);
 
   const allTags = useMemo(
@@ -80,7 +82,7 @@ export function RecipesPage({
   const exportAll = () => {
     downloadText('doughmetry-recipes.json', exportJson(api.recipes));
     onExportedAll();
-    toast('전체 레시피를 JSON으로 내보냈습니다');
+    toast(L('전체 레시피를 JSON으로 내보냈습니다'));
   };
 
   // 카드는 memo로 감싸고 동작은 하나의 안정된 함수로 넘긴다 — 계산기 입력마다 모든 카드가 다시 그려지지 않게
@@ -92,7 +94,7 @@ export function RecipesPage({
     delete: setDeleteTarget,
     duplicate: (r) => {
       api.duplicate(r.id);
-      toast(`'${r.name}' 레시피를 복제했습니다`);
+      toast(LF("'%@' 레시피를 복제했습니다", r.name));
     },
     export: (r) => downloadText(`${r.name}.json`, exportJson([r])),
   };
@@ -115,7 +117,7 @@ export function RecipesPage({
     try {
       text = await file.text();
     } catch {
-      setImportError('파일을 읽을 수 없습니다');
+      setImportError(L('파일을 읽을 수 없습니다'));
       return;
     }
     const res = importJson(text);
@@ -123,14 +125,14 @@ export function RecipesPage({
       const { added, updated, skipped } = api.importAll(res.recipes);
       setImportError(null);
       if (added + updated === 0) {
-        toast(`가져올 새 내용이 없습니다 — ${skipped}개 모두 이미 있는 버전이라 건너뜀`);
+        toast(LN('가져올 새 내용이 없습니다 — %d개 모두 이미 있는 버전이라 건너뜀', skipped));
       } else {
         const parts = [
-          added > 0 && `${added}개 추가`,
-          updated > 0 && `${updated}개 갱신`,
-          skipped > 0 && `${skipped}개는 이미 있는 버전이라 건너뜀`,
+          added > 0 && LF('%d개 추가', added),
+          updated > 0 && LF('%d개 갱신', updated),
+          skipped > 0 && LF('%d개는 이미 있는 버전이라 건너뜀', skipped),
         ].filter(Boolean);
-        toast(`레시피를 가져왔습니다 — ${parts.join(', ')}`);
+        toast(LF('레시피를 가져왔습니다 — %@', parts.join(', ')));
       }
     } else {
       setImportError(res.reason);
@@ -143,7 +145,7 @@ export function RecipesPage({
     const parsed = parseRecipeText(text);
     if (parsed.matchedLineCount === 0) {
       setAiImportFail({
-        message: '재료를 인식하지 못했습니다. 재료와 g 수량이 줄 단위로 적힌 텍스트가 필요합니다.',
+        message: L('재료를 인식하지 못했습니다. 재료와 g 수량이 줄 단위로 적힌 텍스트가 필요합니다.'),
         recognizedText: text.trim() || undefined,
       });
       return;
@@ -170,7 +172,7 @@ export function RecipesPage({
       saveJson(OCR_READY_KEY, true);
       // iOS와 동일하게 '글자 없음'은 사진 경로에서만 판정한다
       if (text.trim() === '') {
-        setAiImportFail({ message: '사진에서 글자를 찾지 못했습니다.' });
+        setAiImportFail({ message: L('사진에서 글자를 찾지 못했습니다.') });
         return;
       }
       handleRecognizedText(text);
@@ -178,8 +180,11 @@ export function RecipesPage({
       setAiImportFail({
         message:
           e instanceof OcrError && e.kind === 'unreadable-image'
-            ? '이미지를 읽을 수 없습니다. 다른 사진으로 다시 시도하세요.'
-            : `문자 인식 데이터(첫 사용 시 약 ${OCR_FIRST_DOWNLOAD_MB} MB)를 내려받지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도하세요.`,
+            ? L('이미지를 읽을 수 없습니다. 다른 사진으로 다시 시도하세요.')
+            : LF(
+                '문자 인식 데이터(첫 사용 시 약 %d MB)를 내려받지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도하세요.',
+                OCR_FIRST_DOWNLOAD_MB,
+              ),
       });
     } finally {
       setOcr(null);
@@ -203,7 +208,7 @@ export function RecipesPage({
       ...structuredClone(input),
       pieces,
     };
-    if (api.save(recipe)) toast(`'${name}' 레시피를 가져왔습니다`);
+    if (api.save(recipe)) toast(LF("'%@' 레시피를 가져왔습니다", name));
   };
 
   return (
@@ -212,25 +217,27 @@ export function RecipesPage({
         <TextField
           value={query}
           onChange={setQuery}
-          placeholder="이름·태그·메모 검색"
-          ariaLabel="레시피 검색"
+          placeholder={L('이름·태그·메모 검색')}
+          ariaLabel={L('레시피 검색')}
           className="min-w-[200px] flex-1"
         />
         <Button disabled={ocr !== null} onClick={pickImage}>
           {ocr === null
-            ? '사진에서 가져오기'
+            ? L('사진에서 가져오기')
             : ocr.phase === 'download'
-              ? '인식 엔진 내려받는 중…'
-              : `${ocr.phase === 'loading' ? '인식 데이터 준비 중' : '사진 인식 중'}… ${Math.round(ocr.progress * 100)}%`}
+              ? L('인식 엔진 내려받는 중…')
+              : ocr.phase === 'loading'
+                ? LF('인식 데이터 준비 중… %d%%', Math.round(ocr.progress * 100))
+                : LF('사진 인식 중… %d%%', Math.round(ocr.progress * 100))}
         </Button>
         <Button disabled={ocr !== null} onClick={() => setTextImportOpen(true)}>
-          텍스트에서 가져오기
+          {L('텍스트에서 가져오기')}
         </Button>
         <Button disabled={ocr !== null} onClick={() => fileRef.current?.click()}>
-          JSON 가져오기
+          {L('JSON 가져오기')}
         </Button>
         <Button disabled={api.recipes.length === 0} onClick={exportAll}>
-          전체 내보내기
+          {L('전체 내보내기')}
         </Button>
         <input
           ref={fileRef}
@@ -259,17 +266,19 @@ export function RecipesPage({
       {nudge.show && (
         <div className="space-y-2 rounded border border-line bg-white p-3 text-sm text-ink">
           <p>
-            레시피는 이 브라우저에만 저장됩니다. Safari 등 브라우저는 한동안 방문하지 않은 사이트의 데이터를
-            지울 수 있어요 — 마지막 백업 이후 바뀐 레시피 {nudge.changed}개.
+            {LN(
+              '레시피는 이 브라우저에만 저장됩니다. Safari 등 브라우저는 한동안 방문하지 않은 사이트의 데이터를 지울 수 있어요 — 마지막 백업 이후 바뀐 레시피 %d개.',
+              nudge.changed,
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="primary" onClick={exportAll}>
-              전체 내보내기
+              {L('전체 내보내기')}
             </Button>
             <span className="text-xs tabular-nums text-ink/70">
               {settings.lastExportAt
-                ? `마지막 백업: ${fmtDate(settings.lastExportAt)}`
-                : '아직 백업한 적 없음'}
+                ? LF('마지막 백업: %@', fmtDate(settings.lastExportAt))
+                : L('아직 백업한 적 없음')}
             </span>
           </div>
         </div>
@@ -277,13 +286,15 @@ export function RecipesPage({
 
       {api.writeFailed && (
         <div className="rounded border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
-          이 브라우저 저장 공간에 쓰지 못했습니다 — 최근 변경은 새로 고치면 사라지니 전체 내보내기로 백업하세요.
+          {L(
+            '이 브라우저 저장 공간에 쓰지 못했습니다 — 최근 변경은 새로 고치면 사라지니 전체 내보내기로 백업하세요.',
+          )}
         </div>
       )}
 
       {importError && (
         <div className="rounded border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
-          가져오기 실패: {importError}
+          {LF('가져오기 실패: %@', importError)}
         </div>
       )}
 
@@ -292,21 +303,21 @@ export function RecipesPage({
           <p className="font-medium text-danger">{aiImportFail.message}</p>
           {aiImportFail.recognizedText && (
             <details>
-              <summary className="cursor-pointer text-xs text-ink/70">인식된 원본 텍스트</summary>
+              <summary className="cursor-pointer text-xs text-ink/70">{L('인식된 원본 텍스트')}</summary>
               <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-white p-2 text-xs text-ink/70">
                 {aiImportFail.recognizedText}
               </pre>
             </details>
           )}
           <Button small onClick={() => setAiImportFail(null)}>
-            닫기
+            {L('닫기')}
           </Button>
         </div>
       )}
 
       {allTags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="태그 필터">
-          <TagChip label="전체" active={activeTag === null} onClick={() => setActiveTag(null)} />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={L('태그 필터')}>
+          <TagChip label={L('전체')} active={activeTag === null} onClick={() => setActiveTag(null)} />
           {allTags.map((t) => (
             <TagChip
               key={t}
@@ -318,12 +329,12 @@ export function RecipesPage({
         </div>
       )}
 
-      <h2 className="sr-only">저장된 레시피 목록</h2>
+      <h2 className="sr-only">{L('저장된 레시피 목록')}</h2>
       {filtered.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line bg-white/50 p-8 text-center text-sm text-ink/70">
           {api.recipes.length === 0
-            ? '저장된 레시피가 없습니다. 계산기에서 레시피를 만들어 저장해 보세요.'
-            : '검색 결과가 없습니다.'}
+            ? L('저장된 레시피가 없습니다. 계산기에서 레시피를 만들어 저장해 보세요.')
+            : L('검색 결과가 없습니다.')}
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -336,35 +347,38 @@ export function RecipesPage({
       <PromptDialog
         open={renameTarget !== null}
         onClose={() => setRenameTarget(null)}
-        title="이름 변경"
-        label="레시피 이름"
+        title={L('이름 변경')}
+        label={L('레시피 이름')}
         initialValue={renameTarget?.name ?? ''}
-        submitLabel="변경"
+        submitLabel={L('변경')}
         onSubmit={(name) => {
           if (renameTarget) {
             api.rename(renameTarget.id, name);
-            toast('이름을 변경했습니다');
+            toast(L('이름을 변경했습니다'));
           }
         }}
       />
       <ConfirmDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        title="레시피 삭제"
-        message={`'${deleteTarget?.name}' 레시피를 삭제할까요? 되돌릴 수 없습니다.`}
+        title={L('레시피 삭제')}
+        message={LF("'%@' 레시피를 삭제할까요? 되돌릴 수 없습니다.", deleteTarget?.name ?? '')}
         onConfirm={() => {
           if (deleteTarget) {
             api.remove(deleteTarget.id);
-            toast(`'${deleteTarget.name}' 레시피를 삭제했습니다`);
+            toast(LF("'%@' 레시피를 삭제했습니다", deleteTarget.name));
           }
         }}
       />
       <ConfirmDialog
         open={ocrNoticeOpen}
         onClose={() => setOcrNoticeOpen(false)}
-        title="사진에서 가져오기"
-        message={`처음 한 번 문자 인식 데이터 약 ${OCR_FIRST_DOWNLOAD_MB} MB를 내려받습니다. 이후에는 브라우저에 저장되어 바로 인식합니다. (Wi-Fi 권장)`}
-        confirmLabel="계속"
+        title={L('사진에서 가져오기')}
+        message={LF(
+          '처음 한 번 문자 인식 데이터 약 %d MB를 내려받습니다. 이후에는 브라우저에 저장되어 바로 인식합니다. (Wi-Fi 권장)',
+          OCR_FIRST_DOWNLOAD_MB,
+        )}
+        confirmLabel={L('계속')}
         confirmVariant="primary"
         onConfirm={() => imageRef.current?.click()}
       />
@@ -404,11 +418,11 @@ function TextImportDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="텍스트에서 가져오기"
+      title={L('텍스트에서 가져오기')}
       confirmDismiss={text.trim() !== ''}
       footer={
         <>
-          <Button onClick={onClose}>취소</Button>
+          <Button onClick={onClose}>{L('취소')}</Button>
           <Button
             variant="primary"
             disabled={text.trim() === ''}
@@ -417,7 +431,7 @@ function TextImportDialog({
               onSubmit(text);
             }}
           >
-            분석
+            {L('분석')}
           </Button>
         </>
       }
@@ -427,7 +441,9 @@ function TextImportDialog({
         onChange={(e) => setText(e.target.value)}
         rows={10}
         autoFocus
-        placeholder={'레시피 텍스트를 붙여넣으세요\n\n예)\n캉파뉴\nT65 900g\n물 620g\n소금 20g\n르방 리퀴드 200g'}
+        placeholder={L(
+          '레시피 텍스트를 붙여넣으세요\n\n예)\n캉파뉴\nT65 900g\n물 620g\n소금 20g\n르방 리퀴드 200g',
+        )}
         className="w-full rounded border border-line bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
       />
       {/* 클립보드 읽기를 지원하는 브라우저만 — 저장은 여전히 확인 다이얼로그를 거친다 */}
@@ -446,7 +462,7 @@ function TextImportDialog({
             onSubmit(pasted);
           }}
         >
-          붙여넣고 분석
+          {L('붙여넣고 분석')}
         </Button>
       )}
     </Dialog>
@@ -477,7 +493,10 @@ interface CardProps {
 }
 
 const RecipeCard = memo(function RecipeCard({ recipe, precision, onAction }: CardProps) {
-  const summary = useMemo(() => recipeSummaryText(recipe, precision), [recipe, precision]);
+  // memo라 props가 같으면 다시 그리지 않는다 — 언어가 바뀌면 요약 줄과 버튼 글자를 다시 그리게 한다
+  const lang = useLang();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const summary = useMemo(() => recipeSummaryText(recipe, precision), [recipe, precision, lang]);
 
   return (
     <li className="min-w-0 rounded-lg border border-line bg-white p-4">
@@ -498,16 +517,16 @@ const RecipeCard = memo(function RecipeCard({ recipe, precision, onAction }: Car
       {recipe.note && <p className="mt-1 truncate text-xs text-ink/70">{recipe.note}</p>}
       <div className="mt-3 flex flex-wrap gap-1.5">
         <Button small onClick={() => onAction('open', recipe)}>
-          계산기로
+          {L('계산기로')}
         </Button>
         <Button small onClick={() => onAction('convert', recipe)}>
-          변환기로
+          {L('변환기로')}
         </Button>
         <Button small variant="ghost" onClick={() => onAction('rename', recipe)}>
-          이름 변경
+          {L('이름 변경')}
         </Button>
         <Button small variant="ghost" onClick={() => onAction('duplicate', recipe)}>
-          복제
+          {L('복제')}
         </Button>
         <Button small variant="ghost" onClick={() => onAction('export', recipe)}>
           JSON
@@ -518,7 +537,7 @@ const RecipeCard = memo(function RecipeCard({ recipe, precision, onAction }: Car
           className="text-danger hover:bg-danger/5"
           onClick={() => onAction('delete', recipe)}
         >
-          삭제
+          {L('삭제')}
         </Button>
       </div>
     </li>

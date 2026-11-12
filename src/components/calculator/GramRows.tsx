@@ -1,4 +1,5 @@
 import { fmtPct } from '../../lib/format';
+import { LF } from '../../lib/i18n';
 import { newId } from '../../lib/id';
 import { Button } from '../ui/Button';
 import { NumberField, TextField } from '../ui/fields';
@@ -44,7 +45,7 @@ export function GramRows({
             value={row.name}
             onChange={(name) => update(row.id, { name })}
             placeholder={nameExample ?? namePlaceholder}
-            ariaLabel={`${namePlaceholder} 이름`}
+            ariaLabel={LF('%@ 이름', namePlaceholder)}
           />
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <NumberField
@@ -52,7 +53,7 @@ export function GramRows({
               value={row.grams}
               onChange={(grams) => update(row.id, { grams })}
               unit="g"
-              ariaLabel={`${row.name || namePlaceholder} 무게`}
+              ariaLabel={LF('%@ 무게', row.name || namePlaceholder)}
             />
             {pcts && (
               <span className="w-14 shrink-0 text-right text-xs tabular-nums text-ink/70">
@@ -62,7 +63,7 @@ export function GramRows({
             <Button
               small
               variant="ghost"
-              aria-label={`${row.name || namePlaceholder} 행 삭제`}
+              aria-label={LF('%@ 행 삭제', row.name || namePlaceholder)}
               disabled={rows.length <= minRows}
               onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
               className="shrink-0"

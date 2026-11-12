@@ -1,3 +1,5 @@
+import { L } from './i18n';
+
 /** navigator 중 공유·복사에 쓰는 부분 — 테스트에서 대역을 넣는다 */
 export interface ShareTarget {
   share?: (data: { title?: string; text?: string }) => Promise<void>;
@@ -30,8 +32,8 @@ export async function shareOrCopy(
   try {
     if (!nav?.clipboard) throw new Error('clipboard unavailable');
     await nav.clipboard.writeText(text);
-    toast('배합표를 복사했습니다');
+    toast(L('배합표를 복사했습니다'));
   } catch {
-    toast('복사하지 못했습니다');
+    toast(L('복사하지 못했습니다'));
   }
 }

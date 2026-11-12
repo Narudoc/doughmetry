@@ -2,7 +2,8 @@ import type { ConvertSuccess, DoughInput } from '../../lib/dough';
 import { levainTypeFor } from '../../lib/dough';
 import type { Precision } from '../../lib/format';
 import { fmtGrams, fmtPct, fmtSigned } from '../../lib/format';
-import { Fr } from '../ui/Fr';
+import { L, LF, flourLabel } from '../../lib/i18n';
+import { WithFr } from '../ui/Lang';
 
 interface Props {
   result: ConvertSuccess;
@@ -27,7 +28,8 @@ const CHANGE_THRESHOLD_WHOLE_G = 0.5;
 /** 변환 전/후 좌우 대조 표 — 변경 값 강조 + 증감분 표시 */
 export function BeforeAfter({ result, inputBefore, precision }: Props) {
   const { output, before, after } = result;
-  const levainLabel = (h: number) => (levainTypeFor(h) === 'liquide' ? '리퀴드' : '뒤흐');
+  const levainLabel = (h: number) =>
+    `${levainTypeFor(h) === 'liquide' ? L('리퀴드') : L('뒤흐')} ${(h * 100).toFixed(0)}%`;
 
   // 밀가루 행: 변환 전 순서 기준, 변환으로 새로 생긴 행은 뒤에
   const beforeFlours = new Map(inputBefore.flours.map((f) => [f.id, f]));
@@ -43,7 +45,7 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
       const a = afterFlours.get(id);
       return {
         key: `flour-${id}`,
-        label: b?.name || a?.name || `밀가루 ${i + 1}`,
+        label: flourLabel({ name: b?.name || a?.name || '' }, i),
         before: b?.grams ?? 0,
         after: a?.grams ?? 0,
         unit: 'g' as const,
@@ -51,7 +53,7 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
     }),
     {
       key: 'water',
-      label: '물 (본반죽)',
+      label: L('물 (본반죽)'),
       before: inputBefore.water,
       after: output.water,
       unit: 'g',
@@ -60,17 +62,17 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
       ? [
           {
             key: 'bassinage',
-            label: '바시나주',
+            label: L('바시나주'),
             before: inputBefore.bassinage,
             after: output.bassinage,
             unit: 'g' as const,
           },
         ]
       : []),
-    { key: 'salt', label: '소금', before: inputBefore.salt, after: output.salt, unit: 'g' },
+    { key: 'salt', label: L('소금'), before: inputBefore.salt, after: output.salt, unit: 'g' },
     ...inputBefore.liquids.map((l, i) => ({
       key: `liquid-${l.id}`,
-      label: `${l.name || `액체 ${i + 1}`} (수분 ${(l.waterRatio * 100).toFixed(0)}%)`,
+      label: `${l.name || LF('액체 %d', i + 1)} (${LF('수분 %@', `${(l.waterRatio * 100).toFixed(0)}%`)})`,
       before: l.grams,
       after: output.liquids.find((x) => x.id === l.id)?.grams ?? l.grams,
       unit: 'g' as const,
@@ -79,7 +81,7 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
       ? [
           {
             key: 'yeast',
-            label: `이스트 (${inputBefore.yeast.type === 'fresh' ? '생' : 'IDY'})`,
+            label: inputBefore.yeast.type === 'fresh' ? L('이스트 (생)') : L('이스트 (IDY)'),
             before: inputBefore.yeast.grams,
             after: output.yeast.grams,
             unit: 'g' as const,
@@ -88,14 +90,18 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
       : []),
     {
       key: 'levain',
-      label: `르방 (${levainLabel(inputBefore.levain.hydration)} ${(inputBefore.levain.hydration * 100).toFixed(0)}% → ${levainLabel(output.levain.hydration)} ${(output.levain.hydration * 100).toFixed(0)}%)`,
+      label: LF(
+        '르방 (%@ → %@)',
+        levainLabel(inputBefore.levain.hydration),
+        levainLabel(output.levain.hydration),
+      ),
       before: inputBefore.levain.grams,
       after: output.levain.grams,
       unit: 'g',
     },
     {
       key: 'levain-flour',
-      label: '↳ 속 밀가루',
+      label: `↳ ${L('속 밀가루')}`,
       before: before.levainFlour,
       after: after.levainFlour,
       unit: 'g',
@@ -103,7 +109,7 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
     },
     {
       key: 'levain-water',
-      label: '↳ 속 물',
+      label: `↳ ${L('속 물')}`,
       before: before.levainWater,
       after: after.levainWater,
       unit: 'g',
@@ -111,7 +117,7 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
     },
     ...inputBefore.extras.map((e, i) => ({
       key: `extra-${e.id}`,
-      label: e.name || `기타 ${i + 1}`,
+      label: e.name || LF('기타 %d', i + 1),
       before: e.grams,
       after: output.extras.find((x) => x.id === e.id)?.grams ?? e.grams,
       unit: 'g' as const,
@@ -119,9 +125,9 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
   ];
 
   const statLines: Line[] = [
-    { key: 'hydration', label: '총 수분율', before: before.hydrationPct, after: after.hydrationPct, unit: '%' },
-    { key: 'pff', label: '발효종 밀가루 (PFF)', before: before.pffPct, after: after.pffPct, unit: '%', emphasize: true },
-    { key: 'weight', label: '총 반죽 무게', before: before.doughWeight, after: after.doughWeight, unit: 'g' },
+    { key: 'hydration', label: L('총 수분율'), before: before.hydrationPct, after: after.hydrationPct, unit: '%' },
+    { key: 'pff', label: L('발효종 밀가루 (PFF)'), before: before.pffPct, after: after.pffPct, unit: '%', emphasize: true },
+    { key: 'weight', label: L('총 반죽 무게'), before: before.doughWeight, after: after.doughWeight, unit: 'g' },
   ];
 
   const renderValue = (v: number, unit: 'g' | '%') =>
@@ -137,7 +143,7 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
     const delta = line.after - line.before;
     return isChanged(line) ? (
       <span className="inline-block rounded bg-brass/10 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-brass">
-        {line.unit === 'g' ? `${fmtSigned(delta, precision)} g` : `${fmtSigned(delta, 0.1)}%p`}
+        {line.unit === 'g' ? `${fmtSigned(delta, precision)} g` : LF('%@%%p', fmtSigned(delta, 0.1))}
       </span>
     ) : (
       <span aria-hidden="true" className="text-xs text-ink/40">—</span>
@@ -172,21 +178,21 @@ export function BeforeAfter({ result, inputBefore, precision }: Props) {
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="bg-bottle text-paper">
-            <th className="px-2 py-2.5 text-left font-medium sm:px-3">항목</th>
+            <th className="px-2 py-2.5 text-left font-medium sm:px-3">{L('항목')}</th>
             <th className="px-2 py-2.5 text-right font-medium sm:px-3">
-              변환 전 <Fr className="font-normal opacity-70">avant</Fr>
+              <WithFr label={L('변환 전')} fr="avant" className="font-normal opacity-70" />
             </th>
             <th className="border-l border-paper/20 px-2 py-2.5 text-right font-medium sm:px-3">
-              변환 후 <Fr className="font-normal opacity-70">après</Fr>
+              <WithFr label={L('변환 후')} fr="après" className="font-normal opacity-70" />
             </th>
-            <th className="hidden px-2 py-2.5 text-right font-medium sm:table-cell sm:px-3">증감</th>
+            <th className="hidden px-2 py-2.5 text-right font-medium sm:table-cell sm:px-3">{L('증감')}</th>
           </tr>
         </thead>
         <tbody>
           {lines.map(renderRow)}
           <tr className="border-b border-line bg-paper">
             <td colSpan={4} className="px-2 py-1.5 text-xs font-medium uppercase tracking-widest text-bottle/80 sm:px-3">
-              지표
+              {L('지표')}
             </td>
           </tr>
           {statLines.map(renderRow)}

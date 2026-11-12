@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LF } from '../lib/i18n';
 import { newId } from '../lib/id';
 import {
   RECIPES_KEY,
@@ -94,7 +95,7 @@ export function useRecipes(): RecipesApi {
         const copy: Recipe = {
           ...structuredClone(src),
           id: newId(),
-          name: `${src.name} (복사)`,
+          name: LF('%@ (복사)', src.name),
           createdAt: now,
           updatedAt: now,
         };

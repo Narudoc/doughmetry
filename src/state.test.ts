@@ -1,12 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { CalcState } from './state';
 import { computeStats, convertFixedMass, convertFixedPff } from './lib/dough';
+import { setCurrentLang } from './lib/i18n';
 import {
-  CALC_STATUS_LABEL,
   calcSaveStatus,
   calcStateAfterSave,
   calcStateFromDough,
   calcStateFromRecipe,
+  calcStatusLabel,
   convertedDoughName,
   converterDoughFromCalc,
   converterDoughFromRecipe,
@@ -20,6 +21,8 @@ import {
   sanitizeSettings,
 } from './state';
 import type { Recipe } from './types';
+
+afterEach(() => setCurrentLang('ko'));
 
 const recipe = (): Recipe => ({
   id: 'r1',
@@ -427,11 +430,32 @@ describe('calcSaveStatus (계산기 이름 칸 아래 저장 상태 — iOS 계�
   });
 
   it('문구는 iOS와 같다', () => {
-    expect(CALC_STATUS_LABEL).toEqual({
-      saved: '저장된 레시피 · 변경 없음',
-      edited: '수정됨 — 저장 안 됨',
-      new: '새 배합 · 저장 안 됨',
-      example: '예시 배합',
-    });
+    const labels = () =>
+      (['saved', 'edited', 'new', 'example'] as const).map((status) => calcStatusLabel(status));
+    expect(labels()).toEqual([
+      '저장된 레시피 · 변경 없음',
+      '수정됨 — 저장 안 됨',
+      '새 배합 · 저장 안 됨',
+      '예시 배합',
+    ]);
+    setCurrentLang('en');
+    expect(labels()).toEqual([
+      'Saved recipe · no changes',
+      'Edited — not saved',
+      'New dough · not saved',
+      'Example dough',
+    ]);
+  });
+
+  // iOS CalculatorLinkUITests.testLanguageSwitchLeavesExampleUnsaved와 같은 판단
+  it('언어가 바뀌면 옛 언어 이름의 예시는 고친 배합으로 본다', () => {
+    const korean = defaultCalcState();
+    expect(korean.name).toBe('캉파뉴');
+    expect(calcSaveStatus(korean, [])).toBe('example');
+    setCurrentLang('en');
+    expect(defaultCalcState().name).toBe('Campagne');
+    expect(calcSaveStatus(defaultCalcState(), [])).toBe('example');
+    expect(calcSaveStatus(korean, [])).toBe('new');
+    expect(isCalcDirty(korean, [])).toBe(true);
   });
 });

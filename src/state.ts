@@ -1,5 +1,6 @@
 import type { DoughInput, TargetSpec } from './lib/dough';
 import { levainTypeFor, solveFromTarget } from './lib/dough';
+import { L } from './lib/i18n';
 import { newId } from './lib/id';
 import { stableJson } from './lib/storage';
 import type { Recipe, Settings } from './types';
@@ -47,7 +48,8 @@ const defaultDoughInput = (): DoughInput => ({
 
 export const defaultCalcState = (): CalcState => ({
   mode: 'A',
-  name: '캉파뉴',
+  // 예시 이름은 지금 언어로 — 언어를 바꾸면 옛 언어 이름의 예시는 고친 배합으로 본다 (iOS와 같다)
+  name: L('캉파뉴'),
   input: defaultDoughInput(),
   target: {
     byPieces: false,
@@ -81,7 +83,7 @@ export const emptyCalcState = (): CalcState => ({
 });
 
 /** 새 배합 시작 전에 묻는 문구 (iOS와 같다) */
-export const NEW_CALC_PROMPT = '새 배합을 시작할까요? 저장하지 않은 입력은 지워집니다.';
+export const newCalcPrompt = () => L('새 배합을 시작할까요? 저장하지 않은 입력은 지워집니다.');
 
 /**
  * 계산기 초기화 — 빈 배합 또는 예시 배합(캉파뉴)으로 새로 시작하고 레시피 연결을 끊는다 (iOS resetCalc(empty:)).
@@ -135,6 +137,7 @@ export function sanitizeSettings(loaded: unknown): Settings | null {
         ? s.lastExportAt
         : undefined,
     keepScreenAwake: s.keepScreenAwake !== false,
+    language: s.language === 'ko' || s.language === 'en' ? s.language : undefined,
   };
 }
 
@@ -216,12 +219,13 @@ export function converterDoughFromCalc(state: CalcState, recipes: Recipe[]): Con
 
 /** 변환한 배합의 이름 — "캉파뉴 (뒤흐 50%)" (iOS ConverterView suggestedSaveName과 같다) */
 export function convertedDoughName(name: string, hydrationPct: number): string {
-  const type = levainTypeFor(hydrationPct / 100) === 'liquide' ? '리퀴드' : '뒤흐';
-  return `${name.trim() || '이름 없는 배합'} (${type} ${hydrationPct}%)`;
+  const type = levainTypeFor(hydrationPct / 100) === 'liquide' ? L('리퀴드') : L('뒤흐');
+  return `${name.trim() || L('이름 없는 배합')} (${type} ${hydrationPct}%)`;
 }
 
 /** 저장하지 않은 계산기 입력 위로 변환 결과를 보낼 때 묻는 문구 (iOS와 같다) */
-export const SEND_TO_CALC_PROMPT = '변환 결과를 계산기로 보낼까요? 계산기에 저장하지 않은 입력은 지워집니다.';
+export const sendToCalcPrompt = () =>
+  L('변환 결과를 계산기로 보낼까요? 계산기에 저장하지 않은 입력은 지워집니다.');
 
 /**
  * 변환기에서 계산기로 보낸 배합 (iOS AppModel.sendToCalculator와 같다) — 모드 A, 레시피에 잇지 않는다: 이으면 다음
@@ -272,7 +276,7 @@ function doughContent(d: DoughInput): string {
 }
 
 /** 저장하지 않은 계산기 입력 위로 레시피를 불러올 때 묻는 문구 (iOS와 같다) */
-export const LOAD_OVER_DIRTY_PROMPT = '레시피를 불러올까요? 저장하지 않은 입력은 지워집니다.';
+export const loadOverDirtyPrompt = () => L('레시피를 불러올까요? 저장하지 않은 입력은 지워집니다.');
 
 /** 저장하지 않은 입력을 판단하는 내용 — 재료 행 id는 뺀다 */
 export function calcSnapshot(s: CalcState): string {
@@ -376,12 +380,18 @@ export function overwriteTarget(state: CalcState, recipes: Recipe[]): Recipe | u
 /** 계산기 이름 칸 아래 저장 상태 (iOS 계산기의 상태 줄과 같은 판단·문구) */
 export type CalcSaveStatus = 'saved' | 'edited' | 'new' | 'example';
 
-export const CALC_STATUS_LABEL: Record<CalcSaveStatus, string> = {
-  saved: '저장된 레시피 · 변경 없음',
-  edited: '수정됨 — 저장 안 됨',
-  new: '새 배합 · 저장 안 됨',
-  example: '예시 배합',
-};
+export function calcStatusLabel(status: CalcSaveStatus): string {
+  switch (status) {
+    case 'saved':
+      return L('저장된 레시피 · 변경 없음');
+    case 'edited':
+      return L('수정됨 — 저장 안 됨');
+    case 'new':
+      return L('새 배합 · 저장 안 됨');
+    case 'example':
+      return L('예시 배합');
+  }
+}
 
 /**
  * 이어진 레시피가 있으면 저장하지 않은 입력이 있는지(isCalcDirty), 없으면 처음 예시 배합 그대로인지,

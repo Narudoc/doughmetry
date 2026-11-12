@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { L, LF } from '../../lib/i18n';
 import { Button } from './Button';
 import { TextField } from './fields';
 
 /** 입력 중인 다이얼로그를 배경 클릭·Escape·취소로 닫을 때 묻는 문구 */
-export const DISCARD_PROMPT = '저장하지 않은 내용이 사라집니다. 닫을까요?';
+export const discardPrompt = () => L('저장하지 않은 내용이 사라집니다. 닫을까요?');
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), ' +
@@ -97,7 +98,7 @@ function DialogPanel({
       // 탭 전환(뒤로 가기 등)으로 숨은 페이지에 남은 다이얼로그는 키를 가로채지 않는다
       if (!panel || panel.getClientRects().length === 0) return;
       if (e.key === 'Escape' && !e.isComposing) {
-        if (confirmDismiss && !window.confirm(DISCARD_PROMPT)) return;
+        if (confirmDismiss && !window.confirm(discardPrompt())) return;
         onClose();
       } else if (e.key === 'Tab') {
         trapTab(e, panel);
@@ -121,7 +122,7 @@ function DialogPanel({
         const fromBackdrop = pressOnBackdrop.current && e.target === e.currentTarget;
         pressOnBackdrop.current = false;
         if (!fromBackdrop) return;
-        if (confirmDismiss && !window.confirm(DISCARD_PROMPT)) return;
+        if (confirmDismiss && !window.confirm(discardPrompt())) return;
         onClose();
       }}
     >
@@ -157,7 +158,7 @@ export function ConfirmDialog({
   onClose,
   title,
   message,
-  confirmLabel = '삭제',
+  confirmLabel = L('삭제'),
   confirmVariant = 'danger',
   onConfirm,
 }: ConfirmDialogProps) {
@@ -168,7 +169,7 @@ export function ConfirmDialog({
       title={title}
       footer={
         <>
-          <Button onClick={onClose}>취소</Button>
+          <Button onClick={onClose}>{L('취소')}</Button>
           <Button
             variant={confirmVariant}
             onClick={() => {
@@ -202,7 +203,7 @@ export function PromptDialog({
   title,
   label,
   initialValue,
-  submitLabel = '확인',
+  submitLabel = L('확인'),
   onSubmit,
 }: PromptDialogProps) {
   const [value, setValue] = useState(initialValue);
@@ -218,7 +219,7 @@ export function PromptDialog({
       confirmDismiss={value !== initialValue}
       footer={
         <>
-          <Button onClick={onClose}>취소</Button>
+          <Button onClick={onClose}>{L('취소')}</Button>
           <Button
             variant="primary"
             disabled={value.trim() === ''}
@@ -266,7 +267,7 @@ interface SaveRecipeDialogProps {
 export function SaveRecipeDialog({
   open,
   onClose,
-  title = '레시피 저장',
+  title = L('레시피 저장'),
   initialName,
   initialTags = [],
   initialNote = '',
@@ -282,8 +283,8 @@ export function SaveRecipeDialog({
   const target = (loadedName ?? initialName).trim();
   const overwriteDetail =
     name.trim() === '' || name.trim() === target
-      ? `'${target}' 레시피를 바꿉니다`
-      : `'${target}' 레시피를 바꾸고 이름을 '${name.trim()}'(으)로 고칩니다`;
+      ? LF("'%@' 레시피를 바꿉니다", target)
+      : LF("'%@' 레시피를 바꾸고 이름을 '%@'(으)로 고칩니다", target, name.trim());
 
   useEffect(() => {
     if (open) {
@@ -318,10 +319,10 @@ export function SaveRecipeDialog({
       }
       footer={
         <>
-          <Button onClick={onClose}>취소</Button>
+          <Button onClick={onClose}>{L('취소')}</Button>
           {!allowOverwrite && (
             <Button variant="primary" disabled={blank} onClick={() => submit(false)}>
-              저장
+              {L('저장')}
             </Button>
           )}
         </>
@@ -329,15 +330,15 @@ export function SaveRecipeDialog({
     >
       <div className="space-y-3">
         {preview}
-        <TextField label="이름" value={name} onChange={setName} autoFocus />
+        <TextField label={L('이름')} value={name} onChange={setName} autoFocus />
         <TextField
-          label="태그 (쉼표로 구분)"
+          label={L('태그 (쉼표로 구분)')}
           value={tags}
           onChange={setTags}
-          placeholder="캉파뉴, 바게트"
+          placeholder={L('캉파뉴, 바게트')}
         />
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-ink/70">메모</span>
+          <span className="mb-1 block text-xs font-medium text-ink/70">{L('메모')}</span>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -348,14 +349,14 @@ export function SaveRecipeDialog({
         {allowOverwrite && (
           <div className="space-y-2 pt-1">
             <SaveChoice
-              title="덮어쓰기"
+              title={L('덮어쓰기')}
               detail={overwriteDetail}
               disabled={blank}
               onClick={() => submit(true)}
             />
             <SaveChoice
-              title="새 레시피로 저장"
-              detail="원래 레시피는 그대로 둡니다"
+              title={L('새 레시피로 저장')}
+              detail={L('원래 레시피는 그대로 둡니다')}
               disabled={blank}
               onClick={() => submit(false)}
             />

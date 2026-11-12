@@ -1,5 +1,6 @@
 import type { Extra, Flour, Liquid, Recipe, Yeast } from '../types';
 import { levainTypeFor } from './dough';
+import { L, LF } from './i18n';
 import { newId } from './id';
 
 export const RECIPES_KEY = 'levain-calc:recipes:v1';
@@ -52,15 +53,15 @@ function parseRows(
   field: string,
 ): { ok: true; value: Flour[] | Extra[] } | { ok: false; reason: string } {
   if (x === undefined) return { ok: true, value: [] };
-  if (!Array.isArray(x)) return { ok: false, reason: `${field}가 배열이 아닙니다` };
+  if (!Array.isArray(x)) return { ok: false, reason: LF('%@가 배열이 아닙니다', field) };
   const rows: Flour[] = [];
   for (let i = 0; i < x.length; i++) {
     const row = x[i] as Record<string, unknown>;
     if (typeof row !== 'object' || row === null) {
-      return { ok: false, reason: `${field}[${i}]가 객체가 아닙니다` };
+      return { ok: false, reason: LF('%@[%d]가 객체가 아닙니다', field, i) };
     }
     if (!isNonNegNumber(row.grams)) {
-      return { ok: false, reason: `${field}[${i}].grams가 0 이상의 숫자가 아닙니다` };
+      return { ok: false, reason: LF('%@[%d].grams가 0 이상의 숫자가 아닙니다', field, i) };
     }
     rows.push({
       id: typeof row.id === 'string' && row.id ? row.id : newId(),
@@ -75,21 +76,21 @@ function parseLiquids(
   x: unknown,
 ): { ok: true; value: Liquid[] } | { ok: false; reason: string } {
   if (x === undefined) return { ok: true, value: [] };
-  if (!Array.isArray(x)) return { ok: false, reason: 'liquids가 배열이 아닙니다' };
+  if (!Array.isArray(x)) return { ok: false, reason: LF('%@가 배열이 아닙니다', 'liquids') };
   const rows: Liquid[] = [];
   for (let i = 0; i < x.length; i++) {
     const row = x[i] as Record<string, unknown>;
     if (typeof row !== 'object' || row === null) {
-      return { ok: false, reason: `liquids[${i}]가 객체가 아닙니다` };
+      return { ok: false, reason: LF('%@[%d]가 객체가 아닙니다', 'liquids', i) };
     }
     if (!isNonNegNumber(row.grams)) {
-      return { ok: false, reason: `liquids[${i}].grams가 0 이상의 숫자가 아닙니다` };
+      return { ok: false, reason: LF('%@[%d].grams가 0 이상의 숫자가 아닙니다', 'liquids', i) };
     }
     const ratio = row.waterRatio;
     if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio < 0 || ratio > 1) {
       return {
         ok: false,
-        reason: `liquids[${i}].waterRatio가 0~1 사이의 소수가 아닙니다 (예: 0.88)`,
+        reason: LF('liquids[%d].waterRatio가 0~1 사이의 소수가 아닙니다 (예: 0.88)', i),
       };
     }
     rows.push({
@@ -105,9 +106,9 @@ function parseLiquids(
 function parseYeast(x: unknown): { ok: true; value: Yeast } | { ok: false; reason: string } {
   if (x === undefined) return { ok: true, value: { type: 'fresh', grams: 0 } };
   const y = x as Record<string, unknown>;
-  if (typeof y !== 'object' || y === null) return { ok: false, reason: 'yeast가 객체가 아닙니다' };
+  if (typeof y !== 'object' || y === null) return { ok: false, reason: L('yeast가 객체가 아닙니다') };
   if (!isNonNegNumber(y.grams)) {
-    return { ok: false, reason: 'yeast.grams가 0 이상의 숫자가 아닙니다' };
+    return { ok: false, reason: L('yeast.grams가 0 이상의 숫자가 아닙니다') };
   }
   return {
     ok: true,
@@ -119,7 +120,7 @@ export function validateRecipe(
   x: unknown,
 ): { ok: true; recipe: Recipe } | { ok: false; reason: string } {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) {
-    return { ok: false, reason: '레시피가 객체가 아닙니다' };
+    return { ok: false, reason: L('레시피가 객체가 아닙니다') };
   }
   const r = x as Record<string, unknown>;
 
@@ -127,11 +128,14 @@ export function validateRecipe(
   if (r.schemaVersion !== 1 && r.schemaVersion !== 2) {
     return {
       ok: false,
-      reason: `지원하지 않는 schemaVersion입니다 (기대: 1 또는 2, 실제: ${JSON.stringify(r.schemaVersion)})`,
+      reason: LF(
+        '지원하지 않는 schemaVersion입니다 (기대: 1 또는 2, 실제: %@)',
+        String(JSON.stringify(r.schemaVersion)),
+      ),
     };
   }
   if (typeof r.name !== 'string' || r.name.trim() === '') {
-    return { ok: false, reason: 'name이 비어 있습니다' };
+    return { ok: false, reason: L('name이 비어 있습니다') };
   }
 
   const flours = parseRows(r.flours, 'flours');
@@ -143,21 +147,21 @@ export function validateRecipe(
   const yeast = parseYeast(r.yeast);
   if (!yeast.ok) return { ok: false, reason: yeast.reason };
 
-  if (!isNonNegNumber(r.water)) return { ok: false, reason: 'water가 0 이상의 숫자가 아닙니다' };
+  if (!isNonNegNumber(r.water)) return { ok: false, reason: L('water가 0 이상의 숫자가 아닙니다') };
   if (r.bassinage !== undefined && !isNonNegNumber(r.bassinage)) {
-    return { ok: false, reason: 'bassinage가 0 이상의 숫자가 아닙니다' };
+    return { ok: false, reason: L('bassinage가 0 이상의 숫자가 아닙니다') };
   }
-  if (!isNonNegNumber(r.salt)) return { ok: false, reason: 'salt가 0 이상의 숫자가 아닙니다' };
+  if (!isNonNegNumber(r.salt)) return { ok: false, reason: L('salt가 0 이상의 숫자가 아닙니다') };
 
   const lev = r.levain as Record<string, unknown> | undefined;
   if (typeof lev !== 'object' || lev === null) {
-    return { ok: false, reason: 'levain이 없습니다' };
+    return { ok: false, reason: L('levain이 없습니다') };
   }
   if (!isNonNegNumber(lev.grams)) {
-    return { ok: false, reason: 'levain.grams가 0 이상의 숫자가 아닙니다' };
+    return { ok: false, reason: L('levain.grams가 0 이상의 숫자가 아닙니다') };
   }
   if (typeof lev.hydration !== 'number' || !Number.isFinite(lev.hydration) || lev.hydration <= 0) {
-    return { ok: false, reason: 'levain.hydration이 0보다 큰 숫자가 아닙니다 (소수, 예: 1.0)' };
+    return { ok: false, reason: L('levain.hydration이 0보다 큰 숫자가 아닙니다 (소수, 예: 1.0)') };
   }
 
   const tags = Array.isArray(r.tags)
@@ -403,7 +407,7 @@ export function importJson(
   try {
     parsed = JSON.parse(text);
   } catch (e) {
-    return { ok: false, reason: `JSON 파싱 실패: ${e instanceof Error ? e.message : String(e)}` };
+    return { ok: false, reason: LF('JSON 파싱 실패: %@', e instanceof Error ? e.message : String(e)) };
   }
 
   let items: unknown[];
@@ -411,20 +415,20 @@ export function importJson(
     items = parsed;
   } else if (typeof parsed === 'object' && parsed !== null && 'recipes' in parsed) {
     const rs = (parsed as { recipes: unknown }).recipes;
-    if (!Array.isArray(rs)) return { ok: false, reason: 'recipes 필드가 배열이 아닙니다' };
+    if (!Array.isArray(rs)) return { ok: false, reason: L('recipes 필드가 배열이 아닙니다') };
     items = rs;
   } else if (typeof parsed === 'object' && parsed !== null) {
     items = [parsed]; // 단일 레시피 객체
   } else {
-    return { ok: false, reason: '레시피 목록을 찾을 수 없습니다' };
+    return { ok: false, reason: L('레시피 목록을 찾을 수 없습니다') };
   }
 
-  if (items.length === 0) return { ok: false, reason: '가져올 레시피가 없습니다' };
+  if (items.length === 0) return { ok: false, reason: L('가져올 레시피가 없습니다') };
 
   const recipes: Recipe[] = [];
   for (let i = 0; i < items.length; i++) {
     const v = validateRecipe(items[i]);
-    if (!v.ok) return { ok: false, reason: `${i + 1}번째 레시피: ${v.reason}` };
+    if (!v.ok) return { ok: false, reason: LF('%d번째 레시피: %@', i + 1, v.reason) };
     recipes.push(v.recipe);
   }
   return { ok: true, recipes };

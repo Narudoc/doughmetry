@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Precision } from '../../lib/format';
 import { fmtGrams } from '../../lib/format';
+import { L } from '../../lib/i18n';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Segmented } from '../ui/Segmented';
@@ -57,33 +58,33 @@ function ScalePanel({ onClose, doughWeight, pieces, precision, onApply }: Props)
     <Dialog
       open
       onClose={onClose}
-      title="배율 조정"
+      title={L('배율 조정')}
       footer={
         <>
-          <Button onClick={onClose}>취소</Button>
+          <Button onClick={onClose}>{L('취소')}</Button>
           <Button variant="primary" disabled={!valid} onClick={() => apply(k)}>
-            적용
+            {L('적용')}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
         <Segmented<Mode>
-          ariaLabel="배율 조정 방식"
+          ariaLabel={L('배율 조정 방식')}
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'factor', label: '배율' },
-            { value: 'weight', label: '총 반죽 무게' },
-            { value: 'pieces', label: '개수 × 개당' },
+            { value: 'factor', label: L('배율') },
+            { value: 'weight', label: L('총 반죽 무게') },
+            { value: 'pieces', label: L('개수 × 개당') },
           ]}
         />
         {mode === 'factor' && (
           <div className="flex flex-wrap items-end gap-2">
-            <Button onClick={() => apply(0.5)}>절반으로 (×½)</Button>
-            <Button onClick={() => apply(2)}>두 배로 (×2)</Button>
+            <Button onClick={() => apply(0.5)}>{L('절반으로 (×½)')}</Button>
+            <Button onClick={() => apply(2)}>{L('두 배로 (×2)')}</Button>
             <NumberField
-              label="배율"
+              label={L('배율')}
               unit="×"
               value={factor}
               onChange={setFactor}
@@ -93,7 +94,7 @@ function ScalePanel({ onClose, doughWeight, pieces, precision, onApply }: Props)
         )}
         {mode === 'weight' && (
           <NumberField
-            label="총 반죽 무게"
+            label={L('총 반죽 무게')}
             unit="g"
             value={weight}
             onChange={setWeight}
@@ -103,14 +104,14 @@ function ScalePanel({ onClose, doughWeight, pieces, precision, onApply }: Props)
         {mode === 'pieces' && (
           <div className="flex flex-wrap gap-3">
             <NumberField
-              label="분할 개수"
-              unit="개"
+              label={L('분할 개수')}
+              unit={L('개')}
               value={count}
               onChange={setCount}
               className="max-w-[160px]"
             />
             <NumberField
-              label="개당 무게"
+              label={L('개당 무게')}
               unit="g"
               value={each}
               onChange={setEach}
@@ -130,8 +131,9 @@ function ScalePanel({ onClose, doughWeight, pieces, precision, onApply }: Props)
           )}
         </p>
         <p className="text-xs text-ink/70">
-          모든 재료(바시나주·액체·이스트 포함)를 같은 배율로 늘리거나 줄여 수분율·소금·PFF는
-          그대로입니다.
+          {L(
+            '모든 재료(바시나주·액체·이스트 포함)를 같은 배율로 늘리거나 줄여 수분율·소금·PFF는 그대로입니다.',
+          )}
         </p>
       </div>
     </Dialog>

@@ -1,6 +1,7 @@
 import type { DoughInput, DoughStats } from '../../lib/dough';
 import type { Precision } from '../../lib/format';
 import { fmtGrams, fmtPct, rebasePct } from '../../lib/format';
+import { L, LF } from '../../lib/i18n';
 import type { PctBasis } from '../../types';
 import { BakersTable } from './BakersTable';
 
@@ -24,13 +25,13 @@ export function PrintFiche({ name, input, stats, pieces, precision, basis = 'tot
         <p className="font-display text-xs uppercase tracking-[0.2em]">
           Fiche technique · pain au levain
         </p>
-        <h1 className="font-display text-3xl font-bold">{name || '이름 없는 레시피'}</h1>
+        <h1 className="font-display text-3xl font-bold">{name || L('이름 없는 레시피')}</h1>
         <p className="mt-1 text-sm tabular-nums">
-          {date} · 총 수분율 {fmtPct(stats.hydrationPct)} · 소금{' '}
-          {fmtPct(rebasePct(stats, stats.saltPct, basis))} · PFF {fmtPct(stats.pffPct)} · 총 반죽{' '}
-          {fmtGrams(stats.doughWeight, precision)} g
+          {date} · {L('총 수분율')} {fmtPct(stats.hydrationPct)} · {L('소금')}{' '}
+          {fmtPct(rebasePct(stats, stats.saltPct, basis))} · PFF {fmtPct(stats.pffPct)} ·{' '}
+          {L('총 반죽')} {fmtGrams(stats.doughWeight, precision)} g
           {pieces && pieces > 0
-            ? ` · 분할 ${pieces} × ${fmtGrams(stats.doughWeight / pieces, precision)} g`
+            ? ` · ${LF('분할 %@ × %@ g', String(pieces), fmtGrams(stats.doughWeight / pieces, precision))}`
             : ''}
         </p>
       </div>

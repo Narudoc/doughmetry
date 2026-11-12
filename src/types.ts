@@ -1,3 +1,5 @@
+import type { Lang } from './lib/i18n';
+
 export type LevainType = 'liquide' | 'dur';
 
 export interface Flour {
@@ -69,4 +71,6 @@ export interface Settings {
   lastExportAt?: string;
   /** 계산기 탭을 보는 동안 화면이 꺼지지 않게 (Screen Wake Lock) — iOS 설정 "keepScreenAwake"와 같다. 저장된 값이 없으면 켬 */
   keepScreenAwake: boolean;
+  /** 고른 UI 언어 — 고른 적이 없으면(undefined) 브라우저 선호 언어를 따른다 (i18n.detectLang) */
+  language?: Lang;
 }

@@ -65,6 +65,9 @@ export function NumberField({
     if (Number.isFinite(n)) onChange(Math.max(min, n));
   };
 
+  // 단위가 글자 하나(g·%·개·×)보다 길면(영어 'pcs') 숫자와 겹치지 않게 자리를 더 둔다
+  const unitPad = unit ? (unit.length > 2 ? 'pr-12' : 'pr-9') : '';
+
   const input = (
     <div className="relative">
       <input
@@ -99,7 +102,7 @@ export function NumberField({
           setText(formatForEdit(value));
         }}
         onChange={(e) => handleChange(e.target.value)}
-        className={`${inputBase} text-right tabular-nums placeholder:text-ink/70 ${unit ? 'pr-9' : ''} disabled:bg-paper disabled:text-ink/50`}
+        className={`${inputBase} text-right tabular-nums placeholder:text-ink/70 ${unitPad} disabled:bg-paper disabled:text-ink/50`}
       />
       {unit && (
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink/70">
