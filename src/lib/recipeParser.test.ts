@@ -1116,7 +1116,7 @@ describe('앱 배합표(fiche technique) 왕복', () => {
     '소금  20.0 g  (1.8%)',
     '르방 리퀴드 100%  200.0 g  (18.2%)',
     '  ↳ 속 밀가루  100.0 g  (PFF 9.1%)',
-    '우유  50.0 g  (4.5%)',
+    '우유  50.0 g  (4.5%) · 수분 88.0%',
     '인스턴트 이스트  2.0 g  (0.2%)',
     '',
     '총 밀가루  1100.0 g',
@@ -1138,7 +1138,7 @@ describe('앱 배합표(fiche technique) 왕복', () => {
     'Salt  20.0 g  (1.8%)',
     'Liquid levain 100%  200.0 g  (18.2%)',
     '  ↳ Flour in levain  100.0 g  (PFF 9.1%)',
-    'Milk  50.0 g  (4.5%)',
+    'Milk  50.0 g  (4.5%) · water 88.0%',
     'Instant yeast  2.0 g  (0.2%)',
     '',
     'Total flour  1100.0 g',
@@ -1161,7 +1161,7 @@ describe('앱 배합표(fiche technique) 왕복', () => {
     '소금  20.0 g  (1.8%)',
     '르방 (리퀴드 liquide 100%)  200.0 g  (18.2%)',
     '  ↳ 속 밀가루  100.0 g  (PFF 9.1%)',
-    '우유  50.0 g  (4.5%)',
+    '우유  50.0 g  (4.5%) · 수분 88.0%',
     '이스트 (인스턴트 드라이)  2.0 g  (0.2%)',
     '',
     '총 밀가루  1100.0 g',
@@ -1408,5 +1408,839 @@ describe('앱 배합표(fiche technique) 왕복', () => {
     }
     // 사용자 레시피의 "(PFF 9%)" 부연은 르방 줄을 지우지 않는다
     expect(parseRecipeText('강력분 500g\n물 350g\n르방 200g (PFF 9%)').input.levain.grams).toBe(200);
+  });
+
+  it('배합표 제목은 숫자·재료 낱말·섹션 낱말이 있어도 이름 그대로 읽는다', () => {
+    for (const title of [
+      '캉파뉴 2',
+      '10월 캉파뉴',
+      '캉파뉴 900g',
+      '호밀 100',
+      '르방 캉파뉴 만들기',
+      'Levain build',
+      '바게트 4개',
+      '캉파뉴 #2',
+      'No. 2 @home',
+      'Best sourdough ever!',
+      '「주말」 캉파뉴',
+    ]) {
+      for (const text of [ko, web]) {
+        const r = parseRecipeText(cleanForParsing(text.replace('〔캉파뉴〕', `〔${title}〕`)));
+        expect(r.name, title).toBe(title);
+        expect(r.input.flours.map((f) => [f.name, f.grams]), title).toEqual([['T65', 900], ['통밀', 100]]);
+        expect(r.input.water, title).toBe(620);
+        expect(r.input.salt, title).toBe(20);
+        expect(r.input.levain.grams, title).toBe(200);
+        expect(r.input.extras, title).toHaveLength(0);
+        // 분할은 제목이 아니라 배합표의 분할 줄에서 읽는다
+        expect(r.pieces, title).toBe(2);
+        expect(r.matchedLineCount, title).toBe(8);
+      }
+    }
+    // 이름이 비면 null — 꾸밈만 있는 제목
+    expect(parseRecipeText('〔〕 fiche technique\n\nT65  900.0 g  (100.0%)\n물 (본반죽)  620.0 g').name).toBeNull();
+  });
+
+  it('배합표 행은 이름에 다른 종류의 낱말이 있어도 자리대로 돌아온다', () => {
+    const r = parseRecipeText(
+      cleanForParsing(
+        [
+          '〔캉파뉴〕 fiche technique',
+          '',
+          "Baker's flour  450.0 g  (40.9%)",
+          'Total wheat  50.0 g  (4.5%)',
+          '소금빵 믹스  500.0 g  (45.5%)',
+          '물레방아 통밀  100.0 g  (9.1%)',
+          '분할용 덧가루  0.0 g  (0.0%)',
+          '본반죽 물  620.0 g',
+          '바시나주  30.0 g',
+          '소금  20.0 g  (1.7%)',
+          '르방 리퀴드 100%  200.0 g  (16.7%)',
+          '  ↳ 속 밀가루  100.0 g  (PFF 8.3%)',
+          'Yeast water  50.0 g  (4.2%) · 수분 100.0%',
+          '르방 물  10.0 g  (0.8%) · 수분 90.0%',
+          '생이스트  5.0 g  (0.4%)',
+          '아몬드가루  50.0 g  (4.2%)',
+          '토핑 소금  3.0 g  (0.3%)',
+          'Egg wash  20.0 g  (1.7%)',
+          '건조 르방  10.0 g  (0.8%)',
+          'Nutritional yeast  5.0 g  (0.4%)',
+          '우유버터  30.0 g  (2.5%)',
+          'Total wheat bran  7.0 g  (0.6%)',
+          '호두, 건포도 50/50  80.0 g  (6.7%)',
+          '30분 불린 귀리  40.0 g  (3.3%)',
+          '버터 82% 250g 블록  25.0 g  (2.1%)',
+          '#씨앗 믹스  15.0 g  (1.3%)',
+          '',
+          '총 밀가루  1200.0 g',
+          '총 물  829.0 g',
+          '총 수분율  69.1%',
+          '총 반죽 무게  2355.0 g',
+          '',
+          '— Doughmetry · narudoc.github.io/doughmetry',
+        ].join('\n'),
+      ),
+    );
+    expect(r.input.flours.map((f) => [f.name, f.grams])).toEqual([
+      ["Baker's flour", 450],
+      ['Total wheat', 50],
+      ['소금빵 믹스', 500],
+      ['물레방아 통밀', 100],
+    ]);
+    expect(r.input.water).toBe(620);
+    expect(r.input.bassinage).toBe(30);
+    expect(r.input.salt).toBe(20);
+    expect(r.input.levain.grams).toBe(200);
+    expect(r.input.liquids.map((l) => [l.name, l.grams, l.waterRatio])).toEqual([
+      ['Yeast water', 50, 1],
+      ['르방 물', 10, 0.9],
+    ]);
+    expect(r.input.yeast).toEqual({ type: 'fresh', grams: 5 });
+    expect(r.input.extras.map((e) => [e.name, e.grams])).toEqual([
+      ['아몬드가루', 50],
+      ['토핑 소금', 3],
+      ['Egg wash', 20],
+      ['건조 르방', 10],
+      ['Nutritional yeast', 5],
+      ['우유버터', 30],
+      ['Total wheat bran', 7],
+      ['호두, 건포도 50/50', 80],
+      ['30분 불린 귀리', 40],
+      ['버터 82% 250g 블록', 25],
+      ['#씨앗 믹스', 15],
+    ]);
+    expect(r.matchedLineCount).toBe(22);
+  });
+
+  it('배합표의 꼬리 구간은 합계 행에서 끝나고, 물 행이 없어도 소금·르방 행은 밀가루가 아니다', () => {
+    const r = parseRecipeText(
+      [
+        '〔X〕 fiche technique',
+        '',
+        'T65  900.0 g  (90.0%)',
+        '소금  20.0 g  (2.0%)',
+        '르방 리퀴드 100%  200.0 g  (20.0%)',
+        '  ↳ 속 밀가루  100.0 g  (PFF 10.0%)',
+        '호두  80.0 g  (8.0%)',
+        '총 밀가루  1000.0 g',
+        '총 반죽 무게  1200.0 g',
+      ].join('\n'),
+    );
+    expect(r.input.flours.map((f) => [f.name, f.grams])).toEqual([['T65', 900]]);
+    expect(r.input.salt).toBe(20);
+    expect(r.input.levain.grams).toBe(200);
+    expect(r.input.extras.map((e) => [e.name, e.grams])).toEqual([['호두', 80]]);
+    expect(r.matchedLineCount).toBe(4);
+  });
+
+  it('앱 제목(〔 〕)이 아닌 손으로 쓴 fiche technique 표는 예전처럼 낱말로 읽는다', () => {
+    const r = parseRecipeText(
+      cleanForParsing(
+        [
+          'Baguette de tradition — fiche technique',
+          '',
+          'Farine T65  1000 g  (100%)',
+          'Eau  700 g  (70%)',
+          'Sel  18 g  (1,8%)',
+          'Levure  5 g  (0,5%)',
+          'Levain liquide  100 g  (10%)',
+        ].join('\n'),
+      ),
+    );
+    expect(r.name).toBe('Baguette de tradition —');
+    expect(r.input.flours.map((f) => [f.name, f.grams])).toEqual([['Farine T65', 1000]]);
+    expect(r.input.water).toBe(700);
+    expect(r.input.salt).toBe(18);
+    expect(r.input.yeast.grams).toBe(5);
+    expect(r.input.levain.grams).toBe(100);
+    // 한 칸만 띄운(OCR·손으로 고친) 앱 배합표 줄도 낱말로 읽는다
+    const ocr = parseRecipeText('〔캉파뉴〕 fiche technique\n\nT65 900 g\n물 620 g\n소금 20 g\n르방 200 g\n호두 80 g');
+    expect(ocr.input.flours.map((f) => f.grams)).toEqual([900]);
+    expect(ocr.input.water).toBe(620);
+    expect(ocr.input.salt).toBe(20);
+    expect(ocr.input.levain.grams).toBe(200);
+    expect(ocr.input.extras.map((e) => [e.name, e.grams])).toEqual([['호두', 80]]);
+    // 재료 뒤에 온 'fiche technique'로 끝나는 줄은 이름을 가로채지 않는다
+    const link = parseRecipeText(
+      cleanForParsing('Pain de campagne\nFarine T65 500 g\nEau 350 g\nSel 10 g\nLevain 100 g\n\nTélécharger la fiche technique'),
+    );
+    expect(link.name).toBe('Pain de campagne');
+    expect(link.input.flours.map((f) => f.grams)).toEqual([500]);
+    // 앱 제목 뒤라도 % 괄호가 붙은 물 행은 밀가루가 아니다 (손으로 고친 표)
+    const edited = parseRecipeText('〔캉파뉴〕 fiche technique\n강력분  500 g  (100%)\n물  350 g  (70%)\n소금  10 g  (2%)\n르방  100 g  (20%)');
+    expect(edited.input.flours.map((f) => [f.name, f.grams])).toEqual([['강력분', 500]]);
+    expect(edited.input.water).toBe(350);
+    expect(edited.input.salt).toBe(10);
+    expect(edited.input.levain.grams).toBe(100);
+  });
+
+  it('붙여넣으며 모양이 바뀐 앱 배합표도 자리로 읽는다 — 인용 기호·NBSP·탭·줄 사이 빈 줄', () => {
+    const rows = [
+      '〔피자〕 fiche technique',
+      '',
+      'Tipo 00  900.0 g  (90.0%)',
+      '물 (본반죽)  620.0 g',
+      '소금  20.0 g  (2.0%)',
+      '르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)',
+      '  ↳ 속 밀가루  100.0 g  (PFF 10.0%)',
+      '토핑 소금  5.0 g  (0.5%)',
+      'Milk powder  20.0 g  (2.0%)',
+      '',
+      '총 밀가루  1000.0 g',
+    ];
+    for (const text of [
+      rows.join('\n'),
+      // 메일·메신저 인용
+      rows.map((l) => (l === '' ? '>' : `> ${l}`)).join('\n'),
+      rows.map((l) => `- ${l}`).join('\n'),
+      // 두 칸 공백이 공백 + NBSP로, 또는 탭으로 바뀐 붙여넣기
+      rows.join('\n').replace(/ {2}/g, ' \u00A0'),
+      rows.join('\n').replace(/ {2}/g, '\t'),
+      // 줄마다 문단이 된 붙여넣기
+      rows.filter((l) => l !== '').join('\n\n'),
+    ]) {
+      const r = parseRecipeText(cleanForParsing(text));
+      expect(r.name, text).toBe('피자');
+      expect(r.input.flours.map((f) => [f.name, f.grams]), text).toEqual([['Tipo 00', 900]]);
+      expect(r.input.water, text).toBe(620);
+      expect(r.input.salt, text).toBe(20);
+      expect(r.input.levain.grams, text).toBe(200);
+      expect(r.input.liquids, text).toHaveLength(0);
+      expect(r.input.extras.map((e) => [e.name, e.grams]), text).toEqual([
+        ['토핑 소금', 5],
+        ['Milk powder', 20],
+      ]);
+    }
+  });
+
+  it('배합표 르방 행의 수분율은 30~150% 밖이거나 타입 낱말과 어긋나도 적힌 그대로다', () => {
+    const fiche = (levain: string) =>
+      parseRecipeText(
+        `〔캉파뉴〕 fiche technique\n\nT65  900.0 g  (90.0%)\n본반죽 물  600.0 g\n소금  20.0 g  (2.0%)\n${levain}\n  ↳ 속 밀가루  100.0 g  (PFF 10.0%)`,
+      );
+    for (const [row, grams, hydration] of [
+      ['르방 리퀴드 166%  266.0 g  (26.6%)', 266, 1.66],
+      ['르방 (뒤흐 dur 25%)  125.0 g  (12.5%)', 125, 0.25],
+      ['르방 뒤흐 80%  180.0 g  (18.0%)', 180, 0.8],
+      ['Stiff levain 50%  150.0 g  (15.0%)', 150, 0.5],
+    ] as const) {
+      const r = fiche(row);
+      expect(r.input.levain.grams, row).toBe(grams);
+      expect(r.input.levain.hydration, row).toBe(hydration);
+      expect(r.levainHydrationExplicit, row).toBe(true);
+      expect(r.input.flours.map((f) => f.grams), row).toEqual([900]);
+    }
+    // 르방이 0 g이어도 수분율은 돌아온다
+    const zero = fiche('르방 (뒤흐 dur 50%)  0.0 g  (0.0%)');
+    expect(zero.input.levain.grams).toBe(0);
+    expect(zero.input.levain.hydration).toBe(0.5);
+  });
+
+  it('배합표에서 르방 행이 밀가루 행보다 먼저 와도 밀가루는 밀가루다', () => {
+    const ko =
+      '〔캉파뉴〕 fiche technique\n르방 리퀴드 (100%)  200.0 g  (20.0%)\n  ↳ 속 밀가루  100.0 g  (PFF 10.0%)\nT65  800.0 g  (80.0%)\n통밀  100.0 g  (10.0%)\n본반죽 물  620.0 g\n소금  20.0 g  (2.0%)';
+    const r = parseRecipeText(cleanForParsing(`${ko}\n우유  50.0 g  (5.0%) · 수분 88.0%\n호두  100.0 g  (10.0%)`));
+    expect(r.name).toBe('캉파뉴');
+    expect(r.input.flours.map((f) => [f.name, f.grams])).toEqual([
+      ['T65', 800],
+      ['통밀', 100],
+    ]);
+    expect(r.input.water).toBe(620);
+    expect(r.input.salt).toBe(20);
+    expect(r.input.levain.grams).toBe(200);
+    expect(r.input.liquids.map((l) => [l.name, l.grams, l.waterRatio])).toEqual([['우유', 50, 0.88]]);
+    expect(r.input.extras.map((e) => [e.name, e.grams])).toEqual([['호두', 100]]);
+    const en = parseRecipeText(
+      cleanForParsing(
+        '〔Campagne〕 fiche technique\nLiquid levain (100%)  200.0 g  (20.0%)\n  ↳ Flour in levain  100.0 g  (PFF 10.0%)\nT65  800.0 g  (80.0%)\nWhole wheat  100.0 g  (10.0%)\nMixing water  620.0 g\nSalt  20.0 g  (2.0%)',
+      ),
+    );
+    expect(en.input.flours.map((f) => [f.name, f.grams])).toEqual([
+      ['T65', 800],
+      ['Whole wheat', 100],
+    ]);
+    expect(en.input.water).toBe(620);
+    expect(en.input.extras).toHaveLength(0);
+  });
+
+  it('섞는 순서로 고친 배합표 — 물·르방 행이 밀가루 행보다 먼저 와도 자리로 읽는다', () => {
+    const water = parseRecipeText(
+      cleanForParsing(
+        '〔캉파뉴〕 fiche technique\n\n물 (본반죽)  620.0 g\n르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)\nT65  800.0 g  (80.0%)\nManitoba  200.0 g  (20.0%)\n소금  20.0 g  (2.0%)\n호두  80.0 g  (8.0%)',
+      ),
+    );
+    expect(water.input.flours.map((f) => [f.name, f.grams])).toEqual([
+      ['T65', 800],
+      ['Manitoba', 200],
+    ]);
+    expect([water.input.water, water.input.salt, water.input.levain.grams]).toEqual([620, 20, 200]);
+    expect(water.input.extras.map((e) => [e.name, e.grams])).toEqual([['호두', 80]]);
+    // 르방 행이 맨 앞이면 소금 행 뒤의 % 행은 꼬리(기타 재료)다
+    const levain = parseRecipeText(
+      cleanForParsing(
+        '〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)\nT65  1000.0 g  (100.0%)\n물 (본반죽)  620.0 g\n소금  20.0 g  (2.0%)\n아몬드가루  50.0 g  (5.0%)\n토핑 소금  5.0 g  (0.5%)',
+      ),
+    );
+    expect(levain.input.flours.map((f) => [f.name, f.grams])).toEqual([['T65', 1000]]);
+    expect(levain.input.salt).toBe(20);
+    expect(levain.input.extras.map((e) => [e.name, e.grams])).toEqual([
+      ['아몬드가루', 50],
+      ['토핑 소금', 5],
+    ]);
+  });
+});
+
+describe('섹션 머리글·조리 문장', () => {
+  const totals = (text: string) => {
+    const r = parseRecipeText(cleanForParsing(text));
+    return {
+      name: r.name,
+      flour: r.input.flours.reduce((a, f) => a + f.grams, 0),
+      water: r.input.water,
+      salt: r.input.salt,
+      levain: r.input.levain.grams,
+      hydration: r.input.levain.hydration,
+      extras: r.input.extras.map((e) => `${e.name} ${e.grams}`),
+    };
+  };
+
+  it('르방 낱말뿐인 머리글은 뒤에 반죽 머리글이 있을 때만 빌드 섹션이다', () => {
+    expect(
+      totals(
+        'Levain\n35g mature starter\n35g whole wheat flour\n35g bread flour\n70g water\n\nDough\n804g bread flour\n75g whole wheat flour\n691g water\n18g salt\n175g levain',
+      ),
+    ).toEqual({ name: null, flour: 879, water: 691, salt: 18, levain: 175, hydration: 1, extras: [] });
+    for (const text of [
+      '[르방]\n스타터 20g\n밀가루 50g\n물 50g\n\n[본반죽]\n강력분 500g\n물 350g\n소금 10g\n르방 120g',
+      'Levain:\n20g starter\n50g flour\n50g water\n\nFinal dough:\n500g flour\n350g water\n10g salt\n120g levain',
+      '스타터\n밀가루 50g\n물 50g\n스타터 20g\n본반죽\n강력분 500g\n물 350g\n소금 10g',
+    ]) {
+      expect(totals(text), text).toEqual({
+        name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [],
+      });
+    }
+    expect(
+      totals('Country Loaf\nFor the levain\n20g starter\n50g flour\n50g water\nFor the dough:\n500g bread flour\n350g water\n10g salt'),
+    ).toEqual({ name: 'Country Loaf', flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [] });
+    // 반죽 머리글이 뒤에 없으면 제목이다 — 재료가 르방으로 빨려 들어가지 않는다
+    for (const title of ['Levain', '르방', 'Sourdough starter']) {
+      expect(totals(`${title}\n500g flour\n350g water\n10g salt\n100g starter`), title).toEqual({
+        name: title, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+  });
+
+  it("빌드 섹션은 '반죽'·'Dough' 같은 머리글에서도 끝난다", () => {
+    for (const header of ['반죽', '[반죽 재료]', '메인 반죽', 'Dough', 'Dough:', 'For the dough:', 'Final mix', '도우', '본반죽', 'MAIN DOUGH']) {
+      expect(totals(`르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n\n${header}\n강력분 500g\n물 350g\n소금 10g`), header).toEqual({
+        name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [],
+      });
+    }
+    // 빌드 섹션 밖에서는 그냥 제목이다
+    expect(totals('Dough\n500g flour\n350g water\n10g salt\n100g starter').name).toBe('Dough');
+  });
+
+  it('머리글 없이 온 조리 문장의 온도·횟수·분량은 재료가 아니다', () => {
+    const ko = '통밀 캉파뉴\n강력분 500g\n물 350g\n소금 10g\n르방 100g\n';
+    for (const line of [
+      '230도에서 40분 굽기',
+      '오븐을 250도로 예열한다',
+      '1. 섞는다\n2. 230도에서 40분 굽는다',
+      '250도까지 예열 후 230도에 20분',
+      '실온 24도쯤에서 4시간',
+      '오븐 250 예열',
+      '30분 간격으로 3번 접기',
+    ]) {
+      expect(totals(ko + line), line).toEqual({
+        name: '통밀 캉파뉴', flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    const en = 'Country Loaf\n450g bread flour\n375g water\n10g salt\n100g starter\n';
+    for (const line of [
+      'Bake at 450F for 45 minutes',
+      'Bake at 230 C for 45 minutes',
+      'Bake at 450 degrees for 45 minutes',
+      '220-230C for 40 min',
+      'Preheat oven to 250C.',
+      'Preheat Dutch oven to 500',
+      'Stretch and fold 3 times',
+      'Do 4 sets of folds',
+      'Rest 30 min, fold 3 times.',
+      'Shape into 2 boules',
+      'Score and bake 20 minutes covered, 25 uncovered',
+      'Serves 8',
+      'Makes 12 rolls',
+      'Yield: 2',
+      'Préchauffer le four à 250 C',
+      'Faire 3 rabats',
+    ]) {
+      expect(totals(en + line), line).toEqual({
+        name: 'Country Loaf', flour: 450, water: 375, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    // 르방 빌드 섹션의 온도 줄도 르방 무게에 더해지지 않는다
+    expect(totals('르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n25도에서 8시간\n본반죽\n강력분 500g\n물 350g\n소금 10g').levain).toBe(120);
+  });
+
+  it('온도·조리 낱말이 든 재료 줄은 그대로 읽는다', () => {
+    const base = '강력분 500g\n소금 10g\n르방 100g\n';
+    // 온도 뒤에 조사가 붙어도 앞의 양은 물이다
+    expect(totals(base + '물 350 30도로 데워서').water).toBe(350);
+    expect(totals(base + 'water 350 30C').water).toBe(350);
+    for (const [line, extra] of [
+      ['구운 호두 80', '구운 호두 80'],
+      ['발효 버터 50', '발효 버터 50'],
+      ['오븐 건조 토마토 50', '오븐 건조 토마토 50'],
+      ['포도 30', '포도 30'],
+      ['도우 컨디셔너 5', '도우 컨디셔너 5'],
+      ['Oven-dried tomatoes 50', 'Oven-dried tomatoes 50'],
+      ['Baking powder 5', 'Baking powder 5'],
+      ['Roasted walnuts 80', 'Roasted walnuts 80'],
+      ['Vitamin C 2g', 'Vitamin C 2'],
+      ['Bake-stable chocolate 80', 'Bake-stable chocolate 80'],
+    ] as const) {
+      expect(totals(base + '물 350g\n' + line).extras, line).toEqual([extra]);
+    }
+  });
+
+  it('르방 낱말 머리글은 제목·재료 줄·베이커스 % 줄·공정 속 낱말과 헷갈리지 않는다', () => {
+    // 뒤쪽 공정의 단계 제목 "1. 반죽"은 반죽 머리글이 아니다 — '재료' 머리글에서 빌드가 끝난다
+    expect(
+      totals('르방\n스타터 20g\n강력분 40g\n물 40g\n\n재료\n강력분 500g\n물 350g\n소금 10g\n\n만드는 법\n1. 반죽\n2. 굽기'),
+    ).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [] });
+    // 제목이 'Levain'뿐이고 공정에만 'Dough' 줄이 있다
+    expect(
+      totals('Levain\n500g flour\n350g water\n10g salt\n100g starter\n\nMethod\nDough\nMix the final dough and rest.'),
+    ).toEqual({ name: 'Levain', flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [] });
+    // 베이커스 % 요약 줄 "Levain 20%"는 머리글이 아니다
+    expect(
+      totals('Country Sourdough\nHydration 75%\nLevain 20%\n\n500g bread flour\n375g water\n100g levain\n10g salt\n\nDough\nMix everything and rest 30 min.'),
+    ).toEqual({ name: 'Country Sourdough', flour: 500, water: 375, salt: 10, levain: 100, hydration: 1, extras: [] });
+    // 재료 목록 한가운데의 양 없는 르방 줄은 머리글이 아니다
+    expect(
+      totals('[재료]\n강력분 500g\n물 350g\n소금 10g\n르방 (스타터)\n올리브오일 20g\n호두 80g\n\n[반죽]\n강력분 50g을 덧가루로 쓴다').extras,
+    ).toEqual(['올리브오일 20', '호두 80']);
+    // 본반죽 재료 뒤의 빌드 섹션 — 그 뒤 '반죽' 단계의 서술문은 재료가 아니다
+    expect(
+      totals('강력분 500g\n물 350g\n소금 10g\n르방 100g\n\n르방 만들기\n스타터 20g\n밀가루 40g\n물 40g\n\n반죽\n물 350g에 르방 100g을 풀고 강력분 500g을 넣어 섞는다\n소금 10g은 30분 뒤에 넣는다'),
+    ).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [] });
+    // '르방 만들기' 바로 다음의 '재료'는 빌드의 머리글이다
+    expect(
+      totals('르방 만들기\n재료\n스타터 20g\n밀가루 50g\n물 50g\n\n본반죽\n재료\n강력분 500g\n물 350g\n소금 10g'),
+    ).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [] });
+  });
+
+  it('르방·반죽 머리글의 여러 표기', () => {
+    for (const header of [
+      '반죽 만들기', '반죽하기', '메인반죽', '빵 반죽', 'Dough Mix', 'Pâte', 'Pétrissage', '재료', 'Ingredients',
+      'Final dough - 2 loaves', 'Dough (makes 2 loaves)', 'Autolyse', 'Mix',
+    ]) {
+      expect(totals(`르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n\n${header}\n강력분 500g\n물 350g\n소금 10g`), header).toEqual({
+        name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [],
+      });
+    }
+    for (const [levain, dough] of [
+      ['Leaven', 'Dough'],
+      ['르방 (전날 밤)', '본반죽'],
+      ['르방 준비', '반죽'],
+      ['Pour le levain', 'Pour la pâte'],
+      ['Levain (8:00 a.m.)', 'Dough (1:00 p.m.)'],
+      ['**Levain**', '**Dough**'],
+      ['Pre-ferment', 'Final dough'],
+    ] as const) {
+      expect(totals(`${levain}\n스타터 20g\n밀가루 50g\n물 50g\n\n${dough}\n강력분 500g\n물 350g\n소금 10g`), levain).toEqual({
+        name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [],
+      });
+    }
+    // 빌드 섹션은 빈 줄 뒤의 다른 섹션 머리글에서도 끝난다
+    expect(
+      totals('Multigrain Sourdough\n\nLevain\n20g starter\n50g flour\n50g water\n\nSoaker\n100g seed mix\n100g boiling water\n\nDough\n450g bread flour\n50g whole wheat flour\n300g water\n10g salt'),
+    ).toEqual({
+      name: 'Multigrain Sourdough', flour: 500, water: 400, salt: 10, levain: 120, hydration: 1, extras: ['seed mix 100'],
+    });
+    // 본반죽 뒤에 온 르방 섹션
+    expect(
+      totals('Seeded Sourdough\n\nDough\n450g bread flour\n50g rye flour\n375g water\n10g salt\n100g levain\n\nLevain\n20g starter\n40g flour\n40g water'),
+    ).toEqual({ name: 'Seeded Sourdough', flour: 500, water: 375, salt: 10, levain: 100, hydration: 1, extras: [] });
+  });
+
+  it('조리 문장의 여러 표기 — 조사 붙은 온도·믹서 단수·쉼표로 이은 줄·분량 줄', () => {
+    const ko = '통밀 캉파뉴\n강력분 500g\n물 350g\n소금 10g\n르방 100g\n';
+    for (const line of [
+      '물은 30도가 좋아요',
+      '230도에서는 뚜껑 덮고 20분',
+      '28도를 넘지 않게 발효',
+      '250도부터 시작해 230도로 낮춘다',
+      '믹싱 1단 3분, 2단 5분',
+      '스팀 250 15분',
+      '물온도 30',
+      '코일폴드 2세트',
+      '오븐 250 예열, 230 20분, 210 20분',
+    ]) {
+      expect(totals(ko + line), line).toEqual({
+        name: '통밀 캉파뉴', flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    const en = 'Country Loaf\n450g bread flour\n375g water\n10g salt\n100g starter\n';
+    for (const line of [
+      'Dutch oven 475, lid on 20, lid off 25',
+      'Oven 450',
+      'Then bake at 450',
+      'Bake at 230c for 40 min',
+      'Makes 2 loaves (900 g each)',
+      'Makes 100 g levain',
+      'Step 2: add 20 more',
+      'Add salt, rest 30',
+      'Use 2 bannetons',
+      'Dough temp 78',
+      'Enfournez 25',
+      'Pour 2 pains',
+      'Use when it has risen about 2.5 times.',
+    ]) {
+      expect(totals(en + line), line).toEqual({
+        name: 'Country Loaf', flour: 450, water: 375, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    // 꾸밈말에 조리 낱말이 든 재료는 남는다
+    expect(totals(ko + '오븐에 구운 호두 80\n접기용 버터 250').extras).toEqual(['오븐에 구운 호두 80', '접기용 버터 250']);
+    // 도 기호 없는 'C'가 컵·부피일 수 있는 줄은 건드리지 않는다
+    const cc = parseRecipeText(cleanForParsing('강력분 300g\n우유 200 c.c.'));
+    expect(cc.input.liquids.map((l) => l.grams)).toEqual([200]);
+    expect(parseRecipeText('12 C bread flour\n5 C water').input.flours.map((f) => f.grams)).toEqual([12]);
+  });
+
+  it('여러 단계 르방 빌드는 한 빌드로 읽고, 탕종 같은 다른 섹션에서 끝난다', () => {
+    expect(
+      totals('르방 만들기\n스타터 10g\n밀가루 20g\n물 20g\n\n2차 리프레시\n밀가루 100g\n물 100g\n\n본반죽\n강력분 500g\n물 350g\n소금 10g'),
+    ).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 250, hydration: 1, extras: [] });
+    // 먹이 낱말이 없어도 때를 적은 머리글 아래가 르방·밀가루·물뿐이면 다음 단계다
+    expect(
+      totals(
+        '르방 뒤흐 리프레시\n르방 100g\n밀가루 200g\n물 100g\n\n다음날\n르방 100g\n밀가루 200g\n물 100g\n\n본반죽\n강력분 1000g\n물 680g\n소금 20g\n르방 뒤흐 200g',
+      ),
+    ).toEqual({ name: null, flour: 1000, water: 680, salt: 20, levain: 200, hydration: 0.5, extras: [] });
+    for (const header of ['Second build', 'Evening']) {
+      expect(
+        totals(`Levain\n20g starter\n50g flour\n50g water\n\n${header}\n100g flour\n100g water\n\nDough\n450g bread flour\n300g water\n10g salt`),
+        header,
+      ).toEqual({ name: null, flour: 450, water: 300, salt: 10, levain: 320, hydration: 1, extras: [] });
+    }
+    // 탕종(밀가루 + 물)은 르방 빌드가 아니다 — 본반죽의 밀가루·물이다
+    expect(
+      totals('Levain\n20g starter\n50g flour\n50g water\n\nTangzhong\n25g flour\n125g water\n\nDough\n450g bread flour\n200g water\n10g salt'),
+    ).toEqual({ name: null, flour: 475, water: 325, salt: 10, levain: 120, hydration: 1, extras: [] });
+  });
+
+  it('분량 머리·조리 동사 뒤에 이어 쓴 배합은 머리만 떼고 읽는다', () => {
+    const fr = parseRecipeText(cleanForParsing("Pour 2 pains : 1 kg de farine T65, 700 g d'eau, 20 g de sel, 200 g de levain"));
+    expect(fr.input.flours.map((f) => [f.name, f.grams])).toEqual([['de farine T65', 1000]]);
+    expect([fr.input.water, fr.input.salt, fr.input.levain.grams]).toEqual([700, 20, 200]);
+    const en = parseRecipeText(cleanForParsing('Makes 2 loaves: 1000g flour, 700g water, 20g salt, 200g starter'));
+    expect(en.input.flours.map((f) => [f.name, f.grams])).toEqual([['flour', 1000]]);
+    expect([en.input.water, en.input.salt, en.input.levain.grams, en.pieces]).toEqual([700, 20, 200, 2]);
+    // 쌍점 뒤가 배합이 아니면 분량 줄 그대로다
+    for (const line of ['Yield: 2', 'Makes 2: 900 g each']) {
+      expect(totals(`Country Loaf\n${line}\n450g bread flour\n375g water\n10g salt\n100g starter`), line).toEqual({
+        name: 'Country Loaf', flour: 450, water: 375, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    for (const text of [
+      'Mix flour 500, water 350, salt 10, starter 100',
+      'Mix: flour 500, water 350, salt 10, starter 100',
+      '반죽온도 26 / 강력분 500 / 물 350 / 소금 10 / 르방 100',
+    ]) {
+      expect(totals(text), text).toEqual({
+        name: null, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    expect(parseRecipeText('Mix flour 500, water 350, salt 10, starter 100').input.flours.map((f) => f.name)).toEqual(['flour']);
+  });
+
+  it('괄호 속 메모·꾸밈말에 든 조리 낱말은 재료 줄을 지우지 않는다', () => {
+    const r = parseRecipeText(cleanForParsing('강력분 500g\n물 350g\n소금 10g\n르방 100g\n호두 80 (10분 굽기)\n크랜베리 60 (럼에 불리기)'));
+    expect(r.input.extras.map((e) => e.grams)).toEqual([80, 60]);
+    for (const line of ['Room temp water 325', 'Cool water 325', 'Room temperature water 325']) {
+      expect(totals(`Bread flour 450\n${line}\nSalt 10\nStarter 100`), line).toEqual({
+        name: null, flour: 450, water: 325, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    // 재료가 뒤따르지 않는 cool·temperature 줄은 여전히 조리 문장이다
+    expect(
+      totals('Bread flour 450g\nwater 325g\nSalt 10g\nStarter 100g\nCool 2 hours on a rack\nRoom temperature 24'),
+    ).toEqual({ name: null, flour: 450, water: 325, salt: 10, levain: 100, hydration: 1, extras: [] });
+  });
+
+  it('폭 없는 공백·BOM만 든 줄은 빈 줄이다', () => {
+    expect(
+      totals('르방\n\u200b\n스타터 20g\n밀가루 50g\n물 50g\n\u200b\n본반죽\n\u200b\n강력분 500g\n물 350g\n소금 10g'),
+    ).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [] });
+    expect(
+      totals('르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n\u200b\n토핑\n오트밀 30g\n\u200b\n본반죽\n강력분 500g\n물 350g\n소금 10g'),
+    ).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: ['오트밀 30'] });
+    expect(totals('450g bread flour\n375g water\n10g salt\n\ufeffStep 2: add 20 more')).toEqual({
+      name: null, flour: 450, water: 375, salt: 10, levain: 0, hydration: 1, extras: [],
+    });
+  });
+  it('빌드의 다음 단계와 다른 준비 단계를 가린다', () => {
+    const t = (flour: number, water: number, salt: number, levain: number, name: string | null = null) => ({
+      name, flour, water, salt, levain, hydration: 1, extras: [],
+    });
+    // 때 낱말이 붙은 오토리즈·탕종·Soaker는 본반죽의 밀가루·물이다
+    expect(
+      totals('Levain\nstarter 20g\nflour 50g\nwater 50g\n\nMorning autolyse\nbread flour 450g\nwater 330g\n\nMix\nlevain 100g\nsalt 10g'),
+    ).toEqual(t(450, 330, 10, 100));
+    expect(
+      totals('르방 만들기\n스타터 20g\n강력분 50g\n물 50g\n\n탕종 (전날 밤)\n강력분 30g\n물 150g\n\n본반죽\n강력분 470g\n소금 9g'),
+    ).toEqual(t(500, 150, 9, 120));
+    expect(
+      totals('Levain\n20g starter\n50g flour\n50g water\n\nOvernight soaker\n100g flour\n100g water\n\nDough\n450g bread flour\n300g water\n10g salt'),
+    ).toEqual(t(550, 400, 10, 120));
+    // 먹이·때 낱말의 여러 표기
+    for (const header of ['2차 피딩', '2차 리프레쉬', '밥 주기']) {
+      expect(
+        totals(`르방 만들기\n스타터 10g\n강력분 20g\n물 20g\n\n${header}\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g`),
+        header,
+      ).toEqual(t(800, 600, 18, 250));
+    }
+    expect(
+      totals('Levain\n10g starter\n20g flour\n20g water\n\nAfternoon\n100g flour\n100g water\n\nDough\n800g bread flour\n600g water\n18g salt'),
+    ).toEqual(t(800, 600, 18, 250));
+    expect(
+      totals('Levain\nLevain 20 g\nfarine 40 g\neau 40 g\n\nLe soir\nfarine 100 g\neau 100 g\n\nPâte\nfarine T65 900 g\neau 630 g\nsel 18 g'),
+    ).toEqual(t(900, 630, 18, 300));
+    // 먹이 낱말이 있어도 반죽·믹싱 머리글이나 소금이 든 묶음은 본반죽이다
+    expect(
+      totals('Levain build\nstarter 20g\nflour 100g\nwater 100g\n\nSecond stage: dough\nbread flour 900g\nwater 650g\nlevain 200g\nsalt 20g'),
+    ).toEqual(t(900, 650, 20, 200));
+    expect(
+      totals('Levain build\nstarter 20g\nflour 100g\nwater 100g\n\nMixing\nbread flour 900g\nwater 650g\nlevain 200g\n\nSalt 20g'),
+    ).toEqual(t(900, 650, 20, 200));
+  });
+
+  it('다음 단계가 넘겨받은 르방으로 시작하면 앞 단계는 그 양만 남는다', () => {
+    expect(
+      totals('르방 만들기\n스타터 20g\n강력분 100g\n물 100g\n\n아침\n르방 40g\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g')
+        .levain,
+    ).toBe(240);
+    expect(
+      totals('르방 만들기\n스타터 10g\n강력분 20g\n물 20g\n\n2차 리프레시\n1차 르방 50g\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n르방 전량\n소금 18g')
+        .levain,
+    ).toBe(250);
+    expect(
+      totals('Levain\n20g starter\n50g flour\n50g water\n\nSecond build\nlevain 20g\nflour 100g\nwater 100g\n\nDough\n450g bread flour\n300g water\n10g salt'),
+    ).toEqual({ name: null, flour: 450, water: 300, salt: 10, levain: 220, hydration: 1, extras: [] });
+  });
+
+  it('머리글의 시각은 재료 양이 아니다', () => {
+    for (const text of [
+      '르방 (전날 밤 10시)\n스타터 20g\n강력분 50g\n물 50g\n\n본반죽 (아침 8시)\n강력분 500g\n물 350g\n소금 10g',
+      '르방 만들기 (밤 10시)\n스타터 20g\n강력분 50g\n물 50g\n\n본반죽\n강력분 500g\n물 350g\n소금 10g',
+      'Levain (10 p.m.)\n20g starter\n50g flour\n50g water\n\nDough (8 a.m.)\n500g flour\n350g water\n10g salt',
+    ]) {
+      expect(totals(text), text).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: [] });
+    }
+    for (const line of ['아침 8시에 반죽 시작', '아침 8시 반죽']) {
+      expect(totals(`캉파뉴\n강력분 500\n물 350\n소금 10\n르방 100\n${line}`).extras, line).toEqual([]);
+    }
+    // 시럽은 시각이 아니다
+    expect(totals('메이플 시럽 30g\n강력분 500g\n물 350g').extras).toEqual(['메이플 시럽 30']);
+  });
+
+  it('분량 줄 뒤의 배합 — 줄표 구분·액체나 이스트가 먼저 오는 목록', () => {
+    for (const [text, flour] of [
+      ['Makes 2 loaves – 1000g flour, 700g water, 20g salt, 200g starter', 1000],
+      ['Makes 2 loaves - 1000g flour, 700g water, 20g salt, 200g starter', 1000],
+      ['Yield: 2 loaves: 1000g flour, 700g water, 20g salt, 200g starter', 1000],
+      ['Serves 8 — 500g flour, 350g water, 10g salt, 100g starter', 500],
+    ] as const) {
+      expect(parseRecipeText(cleanForParsing(text)).input.flours.map((f) => [f.name, f.grams]), text).toEqual([['flour', flour]]);
+    }
+    for (const line of ['Makes 2-3 loaves', 'Yield: 2 loaves – about 900 g each']) {
+      expect(totals(`Country Loaf\n${line}\n450g bread flour\n375g water\n10g salt\n100g starter`), line).toEqual({
+        name: 'Country Loaf', flour: 450, water: 375, salt: 10, levain: 100, hydration: 1, extras: [],
+      });
+    }
+    const milk = parseRecipeText(cleanForParsing('Makes 12 rolls: 400g milk, 600g flour, 10g salt, 60g butter, 120g starter'));
+    expect(milk.input.liquids.map((l) => [l.name, l.grams, l.waterRatio])).toEqual([['milk', 400, 0.88]]);
+    expect(milk.input.flours.map((f) => f.grams)).toEqual([600]);
+    expect(milk.input.extras.map((e) => [e.name, e.grams])).toEqual([['butter', 60]]);
+    expect(parseRecipeText(cleanForParsing('Serves 4: 3g yeast, 500g flour, 325g water, 10g salt')).input.yeast.grams).toBe(3);
+    const lait = parseRecipeText(cleanForParsing('Pour 6 personnes : 300 g de lait, 500 g de farine, 10 g de sel, 100 g de levain'));
+    expect(lait.input.liquids.map((l) => l.grams)).toEqual([300]);
+  });
+
+  it('조리 동사로 이어 쓴 배합 — 뒤 조각의 동사도 떼고, 굽기 줄의 스팀 물은 거른다', () => {
+    for (const text of [
+      'Autolyse flour 500, water 350, add levain 100, salt 10',
+      'Mélangez farine 500, eau 350, ajoutez sel 10, levain 100',
+    ]) {
+      expect(totals(text), text).toEqual({ name: null, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [] });
+    }
+    expect(totals('Mix flour 500, water 350, add salt 10').salt).toBe(10);
+    // 머리 조각이 조리 문장이면 뒤 조각의 소금을 다시 더하지 않는다
+    expect(totals('Bread flour 500\nWater 350\nSalt 10\nStarter 100\nRest 30, add salt 10').salt).toBe(10);
+    for (const line of [
+      '오븐 250 예열, 끓는 물 200 붓기',
+      'Preheat oven 250, pour boiling water 200 into tray',
+      'Four 250, eau 100 dans le lèche-frite',
+    ]) {
+      expect(totals(`강력분 500\n물 350\n소금 10\n르방 100\n\n${line}`).water, line).toBe(350);
+    }
+    // 괄호 밖에 글자가 없는 굽기 줄
+    expect(totals('강력분 500\n물 350\n소금 10\n르방 100\n230 (20분 굽기)\n250 (예열)').extras).toEqual([]);
+  });
+
+  it('온도 낱말이 꾸미는 재료 줄은 남고 온도 줄은 걸러진다', () => {
+    const line = (l: string) => totals(`Bread flour 450\n${l}\nSalt 10\nStarter 100`);
+    for (const [l, water] of [
+      ['Room temp. water 325', 325],
+      ['Cool tap water 330', 330],
+      ['Cool\u00a0water 325', 325],
+      ['Room temp\u00a0water 325', 325],
+      ['Water 350 room temp', 350],
+      ['Water at room temp 330', 330],
+      ['Water, room temp 325', 325],
+    ] as const) {
+      expect(line(l).water, l).toBe(water);
+    }
+    expect(totals('Ingredients (grams)\nBread flour 450\nRoom temp active starter 100\nWater 300\nSalt 9').levain).toBe(100);
+    for (const l of ['Room temp whole milk 320', 'Milk, room temperature 320']) {
+      const r = parseRecipeText(cleanForParsing(`Bread flour 450\n${l}\nSalt 10\nStarter 100`));
+      expect(r.input.liquids.map((x) => x.grams), l).toEqual([320]);
+    }
+    expect(
+      totals('Bread flour 450\nWater temp 30\nWater 330\nSalt 10\nStarter 100\nProof at room temp 24\nRoom temp 24\nDough temp 78\nTemp of the water 30\nCool 30\nCool on rack 2 hours'),
+    ).toEqual({ name: null, flour: 450, water: 330, salt: 10, levain: 100, hydration: 1, extras: [] });
+  });
+
+  it('로마자·숫자 옆의 폭 없는 공백은 띄어쓰기다', () => {
+    expect(totals('Bread flour 450g\nWater 300g\n10g\u200bsalt\nStarter 100g')).toEqual({
+      name: null, flour: 450, water: 300, salt: 10, levain: 100, hydration: 1, extras: [],
+    });
+    expect(totals('bread flour 450g\nwater\u200b300g\nsalt 9g').water).toBe(300);
+    expect(totals('강\u200b력분 500g\n물\u200b350g\n소금 10g\n르방 100g')).toEqual({
+      name: null, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [],
+    });
+  });
+  it('빌드 단계 판정이 지나치지 않는다 — 때를 가리키는 반죽 낱말·이름 모를 밀가루·큰 오토리즈·뒤에 쓴 종', () => {
+    const t = (flour: number, water: number, salt: number, levain: number) => ({
+      name: null, flour, water, salt, levain, hydration: 1, extras: [],
+    });
+    expect(
+      totals('르방 만들기\n스타터 20g\n강력분 50g\n물 50g\n\n2차 리프레시 (반죽 4시간 전)\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g\n르방 전량'),
+    ).toEqual(t(800, 600, 18, 320));
+    // "Dough day morning"은 때 — 넘겨받은 50g이 둘째 단계의 시작이다
+    expect(
+      totals('Levain build (Friday night)\n10g starter\n20g whole wheat flour\n20g water\n\nDough day morning\n50g levain\n100g bread flour\n100g water\n\nFinal dough\n800g bread flour\n600g water\n18g salt\nall of the levain'),
+    ).toEqual(t(800, 600, 18, 250));
+    // 먹이 머리글 아래의 밀가루 이름을 몰라도 소금이 없으면 빌드다
+    expect(
+      totals('Levain build\n20g starter\n50g bread flour\n50g water\n\nSecond build\n100g wholemeal\n100g water\n\nDough\n800g bread flour\n600g water\n18g salt\nall of the levain'),
+    ).toEqual(t(800, 600, 18, 320));
+    expect(
+      totals('르방 만들기\n스타터 20g\n강력분 50g\n물 50g\n\n2차 리프레시\n백밀 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g\n르방 전량'),
+    ).toEqual(t(800, 600, 18, 320));
+    // 때 낱말 아래의 큰 밀가루·물 묶음은 본반죽(오토리즈)이다
+    expect(
+      totals('Levain (la veille)\nchef 20 g\nfarine T80 50 g\neau 50 g\n\nLe lendemain matin\nfarine T65 900 g\neau 630 g\n\nPétrissage\nlevain 120 g\nsel 18 g'),
+    ).toEqual(t(900, 630, 18, 120));
+    expect(
+      totals('Levain build\n20g starter\n50g flour\n50g water\n\nSaturday afternoon\n900g bread flour\n630g water\n\nFinal mix\n120g levain\n18g salt'),
+    ).toEqual(t(900, 630, 18, 120));
+    // 종을 뒤에 쓴 한 단계 빌드의 안내 줄은 단계가 아니다
+    expect(
+      totals('Levain (night before)\n100g bread flour\n100g water\nStir together, then add:\n20g mature starter\n\nDough\n800g bread flour\n560g water\n18g salt\nall of the levain'),
+    ).toEqual(t(800, 560, 18, 220));
+  });
+
+  it('분량·조리·온도 규칙이 지나치지 않는다 — 요약 줄·굽기 날·스팀·온도 메모·수 안의 폭 없는 공백', () => {
+    expect(
+      totals('Basic sourdough\nMakes 1 loaf – 500 g flour, 70% hydration\n\n450g bread flour\n50g rye\n350g water\n10g salt\n100g starter'),
+    ).toEqual({ name: 'Basic sourdough', flour: 500, water: 350, salt: 10, levain: 100, hydration: 1, extras: [] });
+    for (const [text, name] of [
+      ['Makes 2 loaves — 900 g each: flour 1000, water 700, salt 20, levain 200', 'flour'],
+      ['Makes 2 loaves (850 – 900 g each): bread flour 1000, water 700, salt 20, starter 200', 'bread flour'],
+    ] as const) {
+      expect(parseRecipeText(cleanForParsing(text)).input.flours.map((f) => [f.name, f.grams]), text).toEqual([[name, 1000]]);
+    }
+    expect(
+      totals('Sourdough schedule\nFriday night: starter 20, flour 50, water 50\nBake day: flour 500, water 350, salt 10, levain 100'),
+    ).toEqual({ name: 'Sourdough schedule', flour: 550, water: 400, salt: 10, levain: 120, hydration: 1, extras: [] });
+    expect(totals('Mix flour 500, water 350, levain 100, salt 10, bake at 230 with water 50 for steam').water).toBe(350);
+    const notes = parseRecipeText(
+      cleanForParsing(
+        'Country sourdough\nBread flour 450\nWhole wheat 50\nWater 350\nSalt 10\nLevain 100\nTarget temp for water: 27\nCool the milk to 30\nKeep the levain at room temp (24-26)\nIf your room temp is above 26, use cold water',
+      ),
+    );
+    expect([notes.input.water, notes.input.levain.grams]).toEqual([350, 100]);
+    expect(notes.input.liquids).toHaveLength(0);
+    expect(totals('Water 3\u200b50g\nBread flour 500g\nSalt 10g\nStarter 100g').water).toBe(350);
+  });
+
+  it('손으로 순서를 바꾼 배합표 — 르방·소금 행 뒤의 밀가루 행', () => {
+    for (const text of [
+      '〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (18.2%)\n소금  20.0 g  (1.8%)\nT65  900.0 g  (81.8%)\n통밀  100.0 g  (9.1%)\n물 (본반죽)  620.0 g\n호두  80.0 g  (7.3%)',
+      '〔Country loaf〕 fiche technique\n\nLiquid levain 100%  200.0 g  (18.2%)\nSalt  20.0 g  (1.8%)\nT65  900.0 g  (81.8%)\nWhole wheat  100.0 g  (9.1%)\nMixing water  620.0 g\nWalnuts  80.0 g  (7.3%)',
+    ]) {
+      const r = parseRecipeText(cleanForParsing(text));
+      expect(r.input.flours.map((f) => f.grams), text).toEqual([900, 100]);
+      expect([r.input.water, r.input.salt, r.input.levain.grams], text).toEqual([620, 20, 200]);
+      expect(r.input.extras.map((e) => e.grams), text).toEqual([80]);
+    }
+    const r = parseRecipeText(
+      cleanForParsing(
+        '〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)\n물 (본반죽)  650.0 g\n소금  20.0 g  (2.0%)\nT65  1000.0 g  (100.0%)\n호두  80.0 g  (8.0%)\n합계  1950.0 g',
+      ),
+    );
+    expect(r.input.flours.map((f) => [f.name, f.grams])).toEqual([['T65', 1000]]);
+    expect(r.input.extras.map((e) => [e.name, e.grams])).toEqual([['호두', 80]]);
+  });
+  it('마지막 점검 — 밀가루 하나뿐인 분량 줄·양이 앞선 실온 재료·큰 둘째 먹이·이름 모를 종·액체가 먼저인 배합표', () => {
+    const rolls = parseRecipeText(cleanForParsing('Makes 12 rolls: 500g flour, 300g milk, 60g butter, 7g yeast'));
+    expect(rolls.input.flours.map((f) => f.grams)).toEqual([500]);
+    expect(rolls.input.liquids.map((l) => l.grams)).toEqual([300]);
+    expect(rolls.input.yeast.grams).toBe(7);
+    expect(rolls.input.extras.map((e) => [e.name, e.grams])).toEqual([['butter', 60]]);
+    expect(
+      parseRecipeText(cleanForParsing('Makes 8 buns – 500g bread flour, 250g milk, 7g yeast, 50g sugar, 1 tsp salt')).input.flours.map(
+        (f) => f.grams,
+      ),
+    ).toEqual([500]);
+    // 양이 앞서고 뒤에 실온 메모가 붙은 재료 줄
+    expect(totals('Bread flour 450\nSalt 9\nStarter 90\n330 water, room temp').water).toBe(330);
+    expect(totals('Milk bread\n100 starter at room temp\nBread flour 500\nWater 100\nSalt 9').levain).toBe(100);
+    expect(
+      parseRecipeText(cleanForParsing('Bread flour 450\nSalt 9\nStarter 90\nWater 300\n250 milk, at room temperature')).input.liquids.map(
+        (l) => l.grams,
+      ),
+    ).toEqual([250]);
+    // 작은 첫 먹이 뒤의 큰 둘째 먹이도 빌드다 (뒤 본반죽보다 가볍다)
+    expect(
+      totals('Sourdough loaf\n\nLevain build\n10g starter\n10g whole wheat flour\n10g water\n\nNext morning\n100g bread flour\n100g water\n\nFinal dough\n900g bread flour\n650g water\n18g salt\nall of the levain'),
+    ).toEqual({ name: 'Sourdough loaf', flour: 900, water: 650, salt: 18, levain: 230, hydration: 1, extras: [] });
+    expect(
+      totals('캉파뉴\n\n르방 만들기\n스타터 10g\n통밀가루 10g\n물 10g\n\n다음날 아침\n강력분 100g\n물 100g\n\n본반죽\n강력분 900g\n물 650g\n소금 18g\n르방 전량'),
+    ).toEqual({ name: '캉파뉴', flour: 900, water: 650, salt: 18, levain: 230, hydration: 1, extras: [] });
+    // "Dough day" 아래 르방으로 시작하는 큰 묶음은 본반죽이다 (소금은 뒤 묶음에)
+    expect(
+      totals('Levain build\n20g starter\n100g flour\n100g water\n\nDough day\n220g levain\n900g bread flour\n100g whole wheat flour\n700g water\n\nAdd later\n20g salt\n50g water'),
+    ).toEqual({ name: null, flour: 1000, water: 750, salt: 20, levain: 220, hydration: 1, extras: [] });
+    // 르방 낱말이 아닌 종(chef, 종) 뒤 단계의 넘겨받은 르방
+    expect(
+      totals('Levain\nchef 20 g\nfarine T65 50 g\neau 50 g\n\nDeuxième rafraîchi\nlevain 120 g\nfarine T80 100 g\neau 100 g\n\nPâte\nfarine T65 900 g\neau 650 g\nsel 18 g')
+        .levain,
+    ).toBe(320);
+    expect(
+      totals('르방 만들기\n종 20g\n강력분 50g\n물 50g\n\n2차 리프레시\n르방 120g\n강력분 100g\n물 100g\n\n본반죽\n강력분 900g\n물 650g\n소금 18g').levain,
+    ).toBe(320);
+    // 손으로 섞은 배합표에서 밀가루보다 먼저 온 액체·이스트 행
+    const fiche = parseRecipeText(
+      cleanForParsing(
+        '〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (18.2%)\n  ↳ 속 밀가루  100.0 g  (PFF 9.1%)\n소금  20.0 g  (1.8%)\n우유  100.0 g  (9.1%) · 수분 88.0%\n물 (본반죽)  600.0 g\nT65  800.0 g  (72.7%)\nManitoba  200.0 g  (18.2%)\n이스트 (인스턴트 드라이)  2.0 g  (0.2%)\n호두  80.0 g  (7.3%)',
+      ),
+    );
+    expect(fiche.input.liquids.map((l) => [l.name, l.grams])).toEqual([['우유', 100]]);
+    expect(fiche.input.yeast.grams).toBe(2);
+    expect(fiche.input.flours.some((f) => f.name === 'T65' && f.grams === 800)).toBe(true);
   });
 });

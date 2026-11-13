@@ -250,30 +250,57 @@ public enum RecipeTextParser {
     }
 
     /// 줄 분리 — NFC로 정규화하고 CRLF를 한 줄바꿈으로 본다
-    /// (components(separatedBy: .newlines)는 \r\n 사이에 빈 줄을 만든다)
+    /// (components(separatedBy: .newlines)는 \r\n 사이에 빈 줄을 만든다).
+    /// 폭 없는 공백(U+200B)·BOM(U+FEFF)은 지운다 — 두 글자는 웹(trim·\s)과 iOS(CharacterSet.whitespaces)가
+    /// 공백으로 보는지가 서로 반대라, 그것만 든 줄(편집기가 빈 문단에 넣는다)을 한쪽만 빈 줄로 본다.
+    /// 로마자·숫자 옆이면 띄어쓰기 대신 쓴 것으로 보고 공백으로 바꾼다("10g⟨U+200B⟩salt", "water⟨U+200B⟩300g") —
+    /// 수 안("3⟨U+200B⟩50g")과 한글 낱말 안("강⟨U+200B⟩력분")은 그냥 붙인다
     static func lines(of text: String) -> [String] {
         text.precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: #"(?<=[0-9])[\u200B\uFEFF]+(?=[0-9])"#, with: "", options: rx)
+            .replacingOccurrences(
+                of:
+                    #"(?<=[A-Za-z0-9])[\u200B\uFEFF]+(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}])[\u200B\uFEFF]+(?=[A-Za-z0-9])"#,
+                with: " ", options: rx)
+            .replacingOccurrences(of: #"[\u200B\uFEFF]"#, with: "", options: rx)
             .replacingOccurrences(of: "\r\n", with: "\n", options: .literal)
             .components(separatedBy: .newlines)
     }
 
-    /// 파싱 전 전체 텍스트 정리 — AI 경로도 같은 전처리를 쓰도록 공개
+    /// 파싱 전 전체 텍스트 정리 — AI 경로도 같은 전처리를 쓰도록 공개.
+    /// 앱 배합표의 제목 줄과 재료 행은 이름을 그대로 돌려줘야 하므로("캉파뉴 #2") SNS 토큰을 걷지 않는다
     public static func cleanForParsing(_ text: String) -> String {
-        lines(of: text)
-            .map { stripSocialTokens($0) }
+        var prefix: String?
+        return lines(of: text)
+            .map { line in
+                if let title = appFicheTitle(line) {
+                    prefix = title.prefix
+                    return line
+                }
+                if let prefix, ficheRow(line, prefix: prefix) != nil { return line }
+                return stripSocialTokens(line)
+            }
             .joined(separator: "\n")
     }
 
     /// 온도 표기 제거 — "물 350g (30°C)"·"물 350g 30도" 같은 줄이 오염되지 않도록
-    /// 괄호 안 온도와 "30°C"/"30℃"/"30도" 토큰을 걷어낸다
-    /// ("도" 뒤에 글자가 이어지면(포도·도우 등) 매칭하지 않는다).
-    /// 범위("24-25도씨", "24~25℃")는 앞 수까지 지운다 — 대시는 붙여 쓴 것만 (시간 범위와 같은 규칙)
+    /// 괄호 안 온도와 "30°C"/"30℃"/"30도"/"450 degrees" 토큰을 걷어낸다
+    /// ("도" 뒤에 글자가 이어지면(포도·도우 등) 매칭하지 않는다 — 조사 "230도에서"·"250도로"·"24도쯤에서"·"30도가"는 온도다).
+    /// 범위("24-25도씨", "24~25℃")는 앞 수까지 지운다 — 대시는 붙여 쓴 것만 (시간 범위와 같은 규칙).
+    /// 도 기호 없는 "230C"·"450 F"는 두세 자리 수 + 대문자이고, at·to 뒤이거나 줄 끝·구두점·for/until 앞일 때만 온도로 본다 —
+    /// "12 C bread flour"의 C는 컵, "200 c.c."는 부피다
     static func stripTemperatures(_ line: String) -> String {
         var s = line
         s = s.replacingOccurrences(
             of: #"\([^)]*(?:°|℃|온도|[0-9][ \t]*도)[^)]*\)"#, with: "", options: rx)
         s = s.replacingOccurrences(
-            of: #"(?:[0-9]+(?:[.,][0-9]+)?(?:[ \t]*(?:°[CcFf]?|℃|도))?(?:[ \t]*[~〜～][ \t]*|[–-]))?[0-9]+(?:[.,][0-9]+)?[ \t]*(?:°[CcFf]?|℃|도씨?(?![가-힣A-Za-z]))"#,
+            of: #"(?:[0-9]+(?:[.,][0-9]+)?(?:[ \t]*(?:°[CcFf]?|℃|도))?(?:[ \t]*[~〜～][ \t]*|[–-]))?[0-9]+(?:[.,][0-9]+)?[ \t]*(?:°[CcFf]?|℃|도씨?(?:쯤|정도|에서는|에서|에선|에는|에|로는|로|까지|부터|보다|의|가|는|를|이상|이하|면)*(?![가-힣A-Za-z]))"#,
+            with: "", options: rx)
+        s = s.replacingOccurrences(
+            of: #"[0-9]+(?:[.,][0-9]+)?[ \t]*(?:degrees?|degrés?)(?:[ \t]*[CF])?(?![A-Za-z])"#,
+            with: "", options: [rx, .caseInsensitive])
+        s = s.replacingOccurrences(
+            of: #"(?<![A-Za-z0-9.,])(?:[0-9]{2,3}(?:[ \t]*[~〜～][ \t]*|[–-]))?[0-9]{2,3}[ \t]?[CF](?![A-Za-z0-9])(?:(?<=(?:[Aa][Tt]|[Tt][Oo]|@)[ \t][0-9~〜～–\- \t]{2,10}[CF])|(?=[ \t]*(?:$|[,.;:)]|(?:for|until|and|with|then|fan|convection)(?![A-Za-z]))))"#,
             with: "", options: rx)
         return s
     }
@@ -281,15 +308,23 @@ public enum RecipeTextParser {
     /// 시간·차수 표기 제거 — "실온 6시간 발효", "30분 휴지", "Pointage 3h30", "Apprêt 1 h 15", "1차 발효 3~4시간", "3회 폴딩" 같은 줄의 숫자가
     /// 그램으로 합산되지 않도록 한다 (르방 빌드 섹션에서 특히 치명적). 범위("3~4시간", "3-4 hours" — 대시는 붙여 쓴 것만)는 앞 수까지 지운다.
     /// 숫자가 앞서는 재료("50 초코칩", "20 분유", "4분할")는 시간이 아니고,
-    /// 차·회·번 뒤에 다른 글자가 붙으면("1회분", "번데기") 차수가 아니다.
+    /// 차·회·번·단(믹서 "1단")·세트 뒤에 다른 글자가 붙으면("1회분", "번데기", "1단계") 차수가 아니다.
     static func stripDurations(_ line: String) -> String {
         var s = line
         s = s.replacingOccurrences(
             of: #"(?:[0-9]+(?:[.,][0-9]+)?(?:[ \t]*[~〜～][ \t]*|[–-]))?[0-9]+(?:[.,][0-9]+)?[ \t]*(?:시간|분(?!유|당|말|할)|초(?!코|콜)|hours?|hrs?|heures?|h(?:[ \t]?[0-5][0-9](?![0-9]))?|minutes?|mins?|mn|seconds?|secs?)(?![A-Za-z])"#,
             with: "", options: [rx, .caseInsensitive])
+        // 시각 — "르방 (전날 밤 10시)", "본반죽 (아침 8시 반)", "Levain (10 p.m.)" (머리글의 시각을 재료 양으로 읽지 않게)
         s = s.replacingOccurrences(
-            of: #"(?<![0-9.,])(?:[0-9]{1,2}(?:[ \t]*[~〜～][ \t]*|[–-]))?[0-9]{1,2}[ \t]*(?:차|회차?|번째?)(?=[^가-힣A-Za-z0-9]|$|발효|반죽|폴딩|접기|펀칭|성형|휴지|믹싱|오토리즈)"#,
+            of: #"(?<![0-9.,:])[0-9]{1,2}(?::[0-5][0-9])?[ \t]*(?:시(?:[ \t]*반)?(?=[^가-힣]|$|에|부터|까지|쯤|경|께)|[ap]\.?m\.?(?![\p{L}\p{N}]))"#,
+            with: "", options: [rx, .caseInsensitive])
+        s = s.replacingOccurrences(
+            of: #"(?<![0-9.,])(?:[0-9]{1,2}(?:[ \t]*[~〜～][ \t]*|[–-]))?[0-9]{1,2}[ \t]*(?:차|회차?|번째?|단|세트)(?=[^가-힣A-Za-z0-9]|$|발효|반죽|폴딩|접기|펀칭|성형|휴지|믹싱|오토리즈)"#,
             with: "", options: rx)
+        // 횟수 — "Stretch and fold 3 times", "4 sets of folds", "3 fois" (시각 "14:30 fold"의 분은 횟수가 아니다)
+        s = s.replacingOccurrences(
+            of: #"(?<![0-9.,:])(?:[0-9]{1,2}(?:[ \t]*[~〜～][ \t]*|[–-]))?[0-9]{1,2}(?:[.,][0-9])?[ \t]*(?:times?|sets?|folds?|turns?|rounds?|fois|rabats?|tours?)(?![\p{L}\p{N}])"#,
+            with: "", options: [rx, .caseInsensitive])
         return s
     }
 
@@ -308,21 +343,116 @@ public enum RecipeTextParser {
         return numeric.count >= 2 ? parts : [line]
     }
 
+    /// 앱 배합표의 르방 속 밀가루·물 행("  ↳ 속 밀가루  100.0 g  (PFF 9.1%)", "↳ Flour in levain …") —
+    /// 르방 무게에 이미 들어 있다. OCR이 화살표를 놓쳐도 앱 라벨(Localization의 속 밀가루·속 물, 옛 영문
+    /// "Flour inside" 포함)로 알아본다
+    static func isLevainBreakdownRow(_ line: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        return t.hasPrefix("↳")
+            || t.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx).range(
+                of: #"(?i)(?<!\p{L})속\s*(?:밀가루|물)(?!\p{L})|(?<!\p{L})(?:flour|water)\s+in(?:side|\s+levain)(?!\p{L})"#,
+                options: rx) != nil
+    }
+
+    /// 조리 문장 — 무게 단위 없이 맨 숫자만 남은 줄이 조리 동사로 시작하거나("Shape into 2 boules",
+    /// "Preheat Dutch oven to 500", "Enfournez 25") 조리 낱말 바로 뒤가 수이거나("오븐 250", "폴딩 3", "Oven 450") 조리 서술어로
+    /// 끝나면("오븐 250 예열") 재료가 아니다. 줄 안 어디에나 있는 낱말로는 보지 않는다 —
+    /// "Oven-dried tomatoes 50"·"오븐에 구운 호두 80"·"접기용 버터 250"은 재료다
+    static let methodLead =
+        #"(?i)^(?:(?:then|and|next|now|finally)[ \t]+)?(?:bake|preheat|heat|shape|score|stretch|fold|knead|proof|add|mix|combine|rest|let|cover|uncover|place|transfer|remove|turn|reduce|lower|cool(?!,?(?:[ \t\u00A0\u202F\u3000]+(?!(?:of|for|the|your|a|an|down|to|in|at|with)(?![\p{L}\p{N}]))\p{L}+){0,2}?[ \t\u00A0\u202F\u3000]+(?:water|milk|butter)(?![\p{L}\p{N}]))|dissolve|autolyse|bulk|refrigerate|retard|steam|slash|use|préchauff(?:er|ez)|enfourn(?:er|ez)|cuire|cuisson|façonn(?:er|ez)|laiss(?:er|ez)|ajout(?:er|ez)|mélang(?:er|ez)|four|vitesse)(?![\p{L}\p{N}-])"#
+    static let methodLeadKo = #"^(?:오븐|예열|굽기|폴딩|접기|스팀)(?:은|는|을|를|이|가|도)?[^\p{L}\p{N}]*[0-9]"#
+    /// 오븐 낱말 바로 뒤가 수인 줄 — "Oven 450", "Dutch oven 475, lid on 20"
+    static let methodNoun = #"(?i)^(?:(?:dutch|the)[ \t]+)?oven[^\p{L}\p{N}]*[0-9]"#
+    /// temp/temperature가 든 줄 — "Dough temp 78", "Water temp 30", "Keeps 3 days at room temperature" (줄 어디서나 본다).
+    /// 뒤에 재료 낱말이 오면("Room temp water 325", "Room temp. whole milk 320", "Room temperature unsalted butter 50")
+    /// 재료를 꾸미는 말이다
+    static let methodTemp =
+        #"(?i)(?<![\p{L}\p{N}])temp(?:erature)?(?![\p{L}\p{N}])(?!\.?(?:[ \t\u00A0\u202F\u3000]+(?!(?:of|for|the|your|a|an|down|to|in|at|with)(?![\p{L}\p{N}]))\p{L}+){0,2}?[ \t\u00A0\u202F\u3000]+(?:water|butter(?:milk)?|milk|eggs?|cream|yogh?urt|starter|levain)(?![\p{L}\p{N}]))"#
+    /// "room temp(erature)" — 재료 낱말 뒤에 양이 오거나("Water at room temp 330", "Milk, room temperature 200") 양이 줄 맨 앞에서
+    /// 재료 낱말을 꾸미면("330 water, room temp", "2 eggs, room temperature") 재료 줄이다.
+    /// "Keep the levain at room temp (24-26)"처럼 재료 낱말과 (괄호 밖) 양이 이어지지 않으면 온도 줄
+    static let roomTemp = #"(?i)(?<![\p{L}\p{N}])room[ \t\u00A0\u202F\u3000-]+temp(?:erature)?(?![\p{L}\p{N}])"#
+    static let temperedIngredient =
+        #"(?i)(?<![\p{L}\p{N}])(?:water|milk|butter(?:milk)?|eggs?|cream|yogh?urt|starter|levain)(?![\p{L}\p{N}]).*?[0-9]|^[0-9][^\p{L}]*(?:\p{L}+[ \t]+){0,2}?(?:water|milk|butter(?:milk)?|eggs?|cream|yogh?urt|starter|levain)(?![\p{L}\p{N}])"#
+    static let methodTail =
+        #"(?:굽기|굽는다|굽습니다|구워요?|굽고|예열(?:하기|한다|해요)?|접기|폴딩)[^\p{L}\p{N}]*$"#
+    /// 굽기 단계 머리 — 이 줄의 물은 스팀용이지 배합이 아니다 ("Preheat oven 250, pour boiling water 200 into tray", "오븐 250 예열, 끓는 물 200 붓기")
+    static let bakeLead =
+        #"(?i)^(?:(?:then|and|next|now|finally)[ \t]+)?(?:bake|preheat|steam|préchauff(?:er|ez)|enfourn(?:er|ez)|cuire|cuisson|four|(?:(?:dutch|the)[ \t]+)?oven)(?![\p{L}\p{N}-])|^(?:오븐|예열|굽기|스팀)"#
+
+    /// 분량 줄 머리 — "Serves 8", "Makes 12 rolls", "Yield: 2", "Makes 100 g levain", "Pour 2 pains"
+    static let yieldLead =
+        #"(?i)^(?:serves?|servings?|yields?|makes?|portions?)(?![\p{L}\p{N}])|^pour[ \t]+[0-9]+[ \t]+(?:pains?|personnes?|baguettes?|pièces?|parts?)(?![\p{L}\p{N}])"#
+
+    /// 분량 머리 + 쌍점 — "Makes 2 loaves: …", "Pour 2 pains : …", "Yield: 2 loaves: …", "Makes 2 loaves — 900 g each: …"
+    /// (쌍점 앞에 수가 있을 때만)
+    static let yieldColonRegex = try? NSRegularExpression(
+        pattern:
+            #"^[^\p{L}\p{N}]*(?:(?:serves?|servings?|yields?|makes?|portions?)(?![\p{L}\p{N}])(?:[ \t]*:)?[^:]*[0-9][^:]*|pour[ \t]+[0-9]+[ \t]+(?:pains?|personnes?|baguettes?|pièces?|parts?)(?![\p{L}\p{N}])[^:]*):[ \t]*"#,
+        options: [.caseInsensitive])
+    /// 분량 머리 + 줄표 — "Makes 2 loaves – …", "Serves 8 - …" (쌍점이 없을 때. 줄표는 엔·엠 대시, 붙임표는 앞에 공백이
+    /// 있을 때 — "2-3 loaves"는 구분이 아니다)
+    static let yieldDashRegex = try? NSRegularExpression(
+        pattern:
+            #"^[^\p{L}\p{N}]*(?:(?:serves?|servings?|yields?|makes?|portions?)(?![\p{L}\p{N}])(?:[ \t]*:)?[^:–—]*?[0-9][^:–—]*?|pour[ \t]+[0-9]+[ \t]+(?:pains?|personnes?|baguettes?|pièces?|parts?)(?![\p{L}\p{N}])[^:–—]*?)(?:[ \t]*[:–—]|[ \t]+-)[ \t]*"#,
+        options: [.caseInsensitive])
+
+    /// 양이 적힌 밀가루·물·소금·르방 조각인가 — 조리 줄·분량 줄에 이어 쓴 배합을 알아보는 데 쓴다
+    static func isCoreIngredient(_ part: String) -> Bool {
+        guard let grams = pickGrams(part), grams > 0 else { return false }
+        return matchesFlour(part) || matchesWater(part) || matchesSalt(part) || matchesLevain(part)
+    }
+
+    /// 분량 줄에서 개당·반죽 전체 무게를 가리키는 낱말 — "900 g each", "1800 g dough", "1.8 kg total"
+    static let yieldWeightWord = #"(?i)(?<![\p{L}\p{N}])(?:each|dough|total|chacun|pâte)(?![\p{L}\p{N}])"#
+
+    /// 분량 머리 뒤에 배합을 이어 쓴 줄("Makes 2 loaves: 1000g flour, 700g water, …", "Makes 12 rolls: 500g flour, 300g milk, …")은
+    /// 머리만 뗀다 — 줄을 통째로 분량 줄로 거르면 첫 재료가 빠진다. 구분 뒤에 밀가루·물·소금·르방이 하나 이상, 무게가 적힌
+    /// 재료가 둘 이상 있어야 배합이다. 아니면 요약이라("Yield: 2", "Makes 2: 900 g each",
+    /// "Makes 1 loaf – 500 g flour, 70% hydration") 그대로
+    static func stripYieldLead(_ line: String) -> String {
+        let ns = line as NSString
+        for re in [yieldColonRegex, yieldDashRegex] {
+            guard let m = re?.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { continue }
+            let rest = ns.substring(from: m.range.length)
+            let segs = splitSegments(rest)
+            let weighed = segs.filter {
+                isCoreIngredient($0)
+                    || ((pickGrams($0) ?? 0) > 0 && $0.range(of: yieldWeightWord, options: rx) == nil)
+            }
+            if segs.contains(where: isCoreIngredient), weighed.count >= 2 { return rest }
+        }
+        return line
+    }
+
+    /// 무게 단위 없이 맨 숫자만 남은 조리 문장인가 (온도·시간·횟수는 이미 걷힌 줄)
+    static func isMethodSentence(_ line: String) -> Bool {
+        let t = line.trimmingCharacters(in: .whitespaces)
+        let tokens = numberTokens(in: t)
+        if tokens.contains(where: { $0.kind == .mass }) || !tokens.contains(where: { $0.kind == .bare }) {
+            return false
+        }
+        let lead = stripLeadingSymbols(t.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx))
+        return lead.range(of: methodLead, options: rx) != nil
+            || lead.range(of: methodLeadKo, options: rx) != nil
+            || lead.range(of: methodNoun, options: rx) != nil
+            || (lead.range(of: methodTemp, options: rx) != nil
+                && !(lead.range(of: roomTemp, options: rx) != nil
+                    && lead.range(of: temperedIngredient, options: rx) != nil))
+            // 괄호 속 메모("호두 80 (10분 굽기)")의 서술어는 재료 줄을 지우지 않는다 — 괄호 밖에 글자가 없으면
+            // ("230 (20분 굽기)") 괄호 속 서술어로 본다
+            || lead.range(of: methodTail, options: rx) != nil
+            || (lead.range(of: #"\p{L}"#, options: rx) == nil && t.range(of: methodTail, options: rx) != nil)
+            || t.contains("온도")
+    }
+
     /// 재료가 아닌 줄 (헤더·합계 등).
-    /// 수분율/hydration/온도는 그램 수량이 함께 있으면 재료 줄이므로 거르지 않는다.
+    /// 수분율/hydration/온도는 무게 단위가 붙은 양이 함께 있으면 재료 줄이므로 거르지 않는다
+    /// (단위 없는 수만 있는 온도 줄은 isMethodSentence가 거른다).
     static func shouldSkip(_ line: String) -> Bool {
         let t = line.trimmingCharacters(in: .whitespaces)
         if t.isEmpty { return true }
-        // 앱 배합표의 르방 속 밀가루·물 행("  ↳ 속 밀가루  100.0 g  (PFF 9.1%)", "↳ Flour in levain …") —
-        // 르방 무게에 이미 들어 있다. OCR이 화살표를 놓쳐도 앱 라벨(Localization의 속 밀가루·속 물, 옛 영문
-        // "Flour inside" 포함)로 거른다
-        if t.hasPrefix("↳") { return true }
-        if t.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx).range(
-            of: #"(?i)(?<!\p{L})속\s*(?:밀가루|물)(?!\p{L})|(?<!\p{L})(?:flour|water)\s+in(?:side|\s+levain)(?!\p{L})"#,
-            options: rx) != nil
-        {
-            return true
-        }
+        if isLevainBreakdownRow(t) { return true }
         // 합계 표기는 괄호 밖·머리 기호("- ", "• ") 뒤에서 본다 — "물 700g (총 수분율 75%)"는 재료 줄.
         // 괄호 밖에 양이 없으면("재료 (총 960g)"·"(합계 960g)") 괄호 안까지 본다
         var outer = t.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx)
@@ -367,6 +497,9 @@ public enum RecipeTextParser {
         if t.range(of: #"^(재\s*료|양|무게|amount|quantity|ingr)[^0-9]*$"#, options: [rx, .caseInsensitive]) != nil {
             return true
         }
+        // 분량 줄("Serves 8", "Makes 100 g levain")과 무게 단위가 없는 조리 문장("Shape into 2 boules", "오븐 250 예열")
+        if outer.range(of: yieldLead, options: rx) != nil { return true }
+        if isMethodSentence(t) { return true }
         return false
     }
 
@@ -399,6 +532,10 @@ public enum RecipeTextParser {
     static func cleanTitle(_ line: String) -> String {
         var s = line.trimmingCharacters(in: .whitespaces)
         s = s.replacingOccurrences(of: #"^[A-Za-z0-9]{1,3}(?:\.(?![0-9])|\))[ \t]*"#, with: "", options: rx)
+        // 단계 표기("Step 2: add water", "Étape 1 —", "2단계.")의 번호는 양이 아니다
+        s = s.replacingOccurrences(
+            of: #"(?i)^(?:(?:step|étape|etape)[ \t]*[0-9]{1,2}|[0-9]{1,2}[ \t]*단계)[ \t]*[:.)–—-]?[ \t]*"#,
+            with: "", options: rx)
         s = s.replacingOccurrences(of: #"[〔〕【】「」]"#, with: "", options: rx)
         s = s.replacingOccurrences(of: #"(?i)[ \t]*fiche[ \t]+technique[ \t]*$"#, with: "", options: rx)
         return s.trimmingCharacters(in: .whitespaces)
@@ -481,8 +618,80 @@ public enum RecipeTextParser {
         return (water, extra)
     }
 
-    /// 앱 배합표 제목 줄 — "〔캉파뉴〕 fiche technique"
+    /// 배합표 제목 줄 — "〔캉파뉴〕 fiche technique" (손으로 쓴 "Baguette — fiche technique" 포함)
     static let ficheTitle = #"(?i)fiche[ \t]+technique[ \t]*$"#
+
+    /// 앱이 쓴 배합표 제목 줄 — 이름을 〔 〕로 감싼다. 1: 줄 머리의 인용·글머리 기호("> ", "- "), 2: 레시피 이름.
+    /// 이 제목은 이름으로만 읽고(이름에 숫자·재료 낱말·섹션 낱말이 있어도 — "캉파뉴 2", "호밀 100", "르방 캉파뉴 만들기"),
+    /// 그 뒤의 재료 행은 자리로 읽는다(ficheRow). 손으로 쓴 배합표는 예전처럼 낱말로 읽는다
+    static let appFicheTitleRegex = try? NSRegularExpression(
+        pattern: #"^([^\p{L}\p{N}〔]*)〔(.*)〕[ \t]*fiche[ \t]+technique[ \t]*$"#, options: [.caseInsensitive])
+
+    static func appFicheTitle(_ line: String) -> (prefix: String, name: String)? {
+        let ns = line as NSString
+        guard let m = appFicheTitleRegex?.firstMatch(in: line, range: NSRange(location: 0, length: ns.length))
+        else { return nil }
+        return (ns.substring(with: m.range(at: 1)), ns.substring(with: m.range(at: 2)))
+    }
+
+    /// 앱 배합표의 재료 행 — "이름␠␠900.0 g␠␠(90.0%)". 이름과 그램 사이가 두 칸이고 단위는 늘 g다.
+    /// 1: 이름, 2: 그램, 3: % 괄호 안(밀가루·소금·르방·액체·이스트·기타 행 — 물·바시나주·합계 행에는 없다).
+    /// 액체 행은 끝에 "· 수분 88.0%"가 붙는다. OCR·손으로 고친 줄(한 칸 띄움)은 해당하지 않아 일반 규칙으로 읽는다
+    /// (rowName처럼 NSRegularExpression — String.range(of:)는 결합 문자가 붙은 숫자에서 웹과 갈린다)
+    static let ficheRowRegex = try? NSRegularExpression(
+        pattern:
+            #"^[ \t]*(.*?[^ \t])[ \t]{2,}([0-9]+(?:\.[0-9]+)?)[ \t]*g(?:[ \t]+\(([^()]*%)\))?(?:[ \t]*·[ \t]*(?:수분|water)[ \t]*[0-9]+(?:\.[0-9]+)?[ \t]*%)?[ \t]*$"#,
+        options: [.caseInsensitive])
+
+    /// text: 제목 줄과 같은 머리 기호를 떼고 공백을 맞춘 줄, pct: % 괄호가 있는 행인가
+    typealias FicheRow = (text: String, name: String, grams: Double, pct: Bool)
+
+    /// 앱 배합표 제목 뒤의 줄이 재료 행이면 그 값. 제목 줄과 같은 머리 기호(prefix — 메일 인용 "> ")는 떼고,
+    /// 붙여넣기에서 바뀐 공백(NBSP류·탭)은 두 칸 구분으로 맞춘다
+    static func ficheRow(_ rawLine: String, prefix: String) -> FicheRow? {
+        let raw = rawLine as NSString
+        let body = !prefix.isEmpty && raw.hasPrefix(prefix) ? raw.substring(from: (prefix as NSString).length) : rawLine
+        let text = body.replacingOccurrences(of: #"[\u00A0\u202F\u2009]"#, with: " ", options: rx)
+            .replacingOccurrences(of: "\t", with: "  ", options: .literal)
+        let ns = text as NSString
+        guard let m = ficheRowRegex?.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
+            let grams = Double(ns.substring(with: m.range(at: 2)))
+        else { return nil }
+        return (text, ns.substring(with: m.range(at: 1)), grams, m.range(at: 3).location != NSNotFound)
+    }
+
+    /// 배합표의 이스트 행 이름 — 웹 "이스트 (생이스트)"·iOS "인스턴트 이스트"·영어 "Fresh yeast"처럼 이스트 낱말뿐인 이름
+    static func isFicheYeastLabel(_ label: String) -> Bool {
+        label.range(of: #"(?i)이스트|yeast|levure"#, options: rx) != nil
+            && label.replacingOccurrences(
+                of: #"(?i)생이스트|이스트|인스턴트|드라이|yeast|fresh|instant|dry|levure|sèche|fraîche|[^\p{L}]"#,
+                with: "", options: rx
+            ).isEmpty
+    }
+
+    /// 배합표 르방 행 이름에 적힌 수분율(0~) — "르방 (리퀴드 liquide 100%)", "Stiff levain 50%". 르방 행이 아니면 nil
+    static func ficheLevainHydration(_ label: String) -> Double? {
+        guard matchesLevain(label) else { return nil }
+        let ns = label as NSString
+        guard let re = try? NSRegularExpression(pattern: #"([0-9]+(?:\.[0-9]+)?)[ \t]*%"#),
+            let m = re.firstMatch(in: label, range: NSRange(location: 0, length: ns.length)),
+            let pct = Double(ns.substring(with: m.range(at: 1)))
+        else { return nil }
+        return pct / 100
+    }
+
+    /// 배합표에서 이름과 무관하게 밀가루가 아닌 행 — 수분 표기가 붙은 액체 행, 이스트 낱말뿐인 행 (자리가 밀가루 구간이어도)
+    static func isFicheTailRow(_ line: String, _ label: String) -> Bool {
+        waterRatioNote(line) != nil || isFicheYeastLabel(label)
+    }
+
+    /// 배합표의 고정 행 이름 — 소금·물 행과 수분율이 적힌 르방 행은 밀가루 구간에 있어도(물 행을 지우거나 물 행에 %를
+    /// 붙인 텍스트) 밀가루가 아니다
+    static func isFicheFixedLabel(_ label: String) -> Bool {
+        label.range(
+            of: #"(?i)^(?:소금|salt|sel|물|물 \(본반죽\)|본반죽 물|mixing water|water|eau)$"#, options: rx) != nil
+            || ficheLevainHydration(label) != nil
+    }
 
     /// 앱 배합표 액체 행의 수분 표기 — "요거트  100.0 g  (10.0%) · 수분 90.0%"(영어 "· water 90.0%").
     /// 표기를 뗀 줄과 수분 비율(0~1), 없으면 nil
@@ -536,6 +745,30 @@ public enum RecipeTextParser {
         contains(line, ["본반죽", "본 반죽", "최종반죽", "최종 반죽", "main dough", "final dough"])
     }
 
+    /// 르방 낱말뿐인 머리글 — "Levain", "르방", "[스타터]", "Levain:", "For the levain", "르방 (전날 밤)", "Leaven".
+    /// 레시피 제목("Levain")이나 베이커스 % 줄("Levain 20%")일 수도 있어, 숫자가 없고 바로 뒤가 재료 줄이며
+    /// 반죽 머리글이 따로 있을 때만 빌드 섹션으로 본다 (parse의 isPlainHeader·doughHeaderExists)
+    static func isBareLevainHeader(_ line: String) -> Bool {
+        matchesLevain(line)
+            && line.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx)
+                .replacingOccurrences(
+                    of: #"(?i)르방|르뱅|levain|leaven|스타터|starter|발효종|사전반죽|풀리시|풀리쉬|폴리쉬|폴리시|poolish|biga|비가|sourdough|ferment|리퀴드|뒤흐|liquide|liquid|stiff|ingredients?|재료|준비|pour|for|the|dur|pre|종|le|la|du|[^\p{L}]"#,
+                    with: "", options: rx
+                ).isEmpty
+    }
+
+    /// 반죽·재료 낱말뿐인 머리글 — "Dough", "For the dough:", "Dough Mix", "반죽", "반죽 만들기", "[반죽 재료]", "재료",
+    /// "Pour la pâte". 빌드 섹션을 끝낼 때만 쓴다 (섹션 밖에서는 제목이나 표 머리글이다)
+    static func isGenericDoughHeader(_ line: String) -> Bool {
+        let t = line.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx)
+            .replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: rx)
+            .trimmingCharacters(in: .whitespaces)
+            .lowercased()
+        return t.range(
+            of: #"^(?:(?:for )?(?:the )?(?:main |final |bread )?dough(?: (?:ingredients|mix))?|(?:final |main |dough )?mix|autolyse|for the bread|(?:main )?ingredients|(?:pour )?(?:la )?pâte(?: finale)?|pétrissage(?: final)?|(?:메인 ?|본 ?|최종 ?|빵 )?반죽(?: ?(?:재료|만들기|하기|배합))?|(?:메인 ?)?도우|(?:본 ?|나머지 ?)?재료)$"#,
+            options: rx) != nil
+    }
+
     /// 공정(만드는 법) 섹션 헤더 — 이후 줄은 서술부로 보고 파싱을 멈춘다
     static func isMethodHeader(_ line: String) -> Bool {
         !matchesLevain(line)
@@ -573,33 +806,285 @@ public enum RecipeTextParser {
         var buildFlour = 0.0
         var buildWater = 0.0
         var buildTotal = 0.0
+        // 빌드 안의 다음 단계 머리글("2차 리프레시", "아침") 바로 뒤 — 앞 단계에 종이 있었으면 그 단계의 첫 르방 줄은
+        // 앞 단계에서 넘겨받은 양이다 ("Stir together, then add: / 20g starter"처럼 종을 뒤에 쓴 한 단계 빌드는 아니다)
+        var buildStageStart = false
+        var buildSeedSeen = false
         // 풀리시·비가의 관례 수분율 — 빌드 섹션의 물/밀가루 비가 있으면 그쪽이 먼저다
         var prefermentDefault: Double?
         // 앱 배합표 제목 줄 다음의 첫 재료들은 이름과 무관하게("Manitoba", "Tipo 00") 밀가루 행이다 — 배합표는 밀가루 행
         // 다음에 늘 본반죽 물 행(0 g이어도)을 쓰므로, 물 줄이나 밀가루가 아닌 첫 재료에서 이 구간이 끝난다
         var ficheFlours = true
+        // 르방 행(또는 르방 속 밀가루 행) 다음의 % 괄호 행은 이름과 무관하게 액체(수분 표기)·이스트·기타 재료다 —
+        // % 괄호가 없는 합계 행에서 끝난다
+        var ficheTail = false
+        // 밀가루·소금 행을 읽기 전에 온 르방 행(손으로 순서를 바꾼 배합표)은 구간을 바로 바꾸지 않는다 — 뒤의 밀가루 행이
+        // 기타 재료가 되지 않게. 대신 밀가루 구간이 닫힌 뒤의 첫 % 행(소금·물·르방 라벨 말고)에서 꼬리 구간을 연다
+        var ficheFlourSeen = false
+        var ficheSaltSeen = false
+        var ficheTailPending = false
 
         // 전처리 + 구분자 분할
         let rawLines = lines(of: text)
-        var segments: [(text: String, hadDuration: Bool, lineIndex: Int, fiche: Bool)] = []
+        /// row: 앱 배합표의 재료 행 — 이름·그램을 자리로 읽은 값 (전처리·구분자 분할을 거치지 않는다)
+        typealias Segment = (text: String, hadDuration: Bool, lineIndex: Int, fiche: Bool, row: FicheRow?)
+        var segments: [Segment] = []
         var ficheTitleSeen = false
+        // 앱 배합표 제목 줄 앞의 인용·글머리 기호 — nil이면 앱 배합표가 아니다
+        var appFichePrefix: String?
         for (index, rawLine) in rawLines.enumerated() {
+            if let appTitle = appFicheTitle(rawLine) {
+                // 앱 배합표 제목은 이름으로만 읽는다 — 첫 제목이 이름이다
+                if appFichePrefix == nil {
+                    let title = appTitle.name.trimmingCharacters(in: .whitespaces)
+                    name = title.isEmpty ? nil : title
+                }
+                appFichePrefix = appTitle.prefix
+                ficheTitleSeen = true
+                continue
+            }
             let fiche = ficheTitleSeen
             if rawLine.range(of: ficheTitle, options: rx) != nil { ficheTitleSeen = true }
+            if let prefix = appFichePrefix, let row = ficheRow(rawLine, prefix: prefix) {
+                segments.append((row.text, false, index, fiche, row))
+                continue
+            }
             // "G." "1)" 같은 머리 기호를 먼저 떼야 헤더("1. 재료")를 제대로 거른다
             let pre = stripTemperatures(stripSocialTokens(cleanTitle(rawLine)))
             if pieces == nil { pieces = servings(in: pre) }
-            let line = stripDurations(pre)
+            let body = stripYieldLead(pre)
+            let line = stripDurations(body)
             // 시간·차수만 남았던 공정 줄("벌크 발효 4시간", "1차 발효")은 제목 후보가 아니다
-            let hadDuration = line != pre
-            segments.append(contentsOf: splitSegments(line).map { ($0, hadDuration, index, fiche) })
+            let hadDuration = line != body
+            var parts = splitSegments(line)
+            // 쉼표·슬래시로 이어 쓴 조리 줄("오븐 250 예열, 230 20분, 210 20분")은 통째로 조리 문장이다 —
+            // 첫 조각만 걸러지고 나머지 수가 이름 없는 재료로 남지 않게.
+            // 뒤 조각에 배합이 있으면("Mix flour 500, water 350, …") 머리 동사만 떼고 조각별로 읽는다 — 굽기 단계 줄의 물은
+            // 스팀용이라("Preheat oven 250, pour boiling water 200 into tray") 그대로 거른다
+            if parts.count > 1, !numberTokens(in: line).contains(where: { $0.kind == .mass }),
+                isMethodSentence(parts[0])
+            {
+                func stripLead(_ p: String) -> String {
+                    stripLeadingSymbols(p)
+                        .replacingOccurrences(of: methodLead, with: "", options: rx)
+                        .replacingOccurrences(of: #"^[ \t]*:"#, with: "", options: rx)
+                }
+                func isBake(_ p: String) -> Bool { stripLeadingSymbols(p).range(of: bakeLead, options: rx) != nil }
+                if !parts.dropFirst().contains(where: isCoreIngredient)
+                    || (isBake(parts[0]) && !isCoreIngredient(stripLead(parts[0])))
+                {
+                    continue
+                }
+                parts[0] = stripLead(parts[0])
+                // 머리 조각이 배합이면("Bake day: flour 500, …") 뒤 조각의 조리 동사도 뗀다("…, add salt 10") —
+                // "Rest 30, add salt 10"과 굽기 조각("…, bake at 230 with water 50 for steam")은 그대로 거른다
+                if isCoreIngredient(parts[0]) {
+                    for i in 1..<parts.count
+                    where isMethodSentence(parts[i]) && isCoreIngredient(parts[i]) && !isBake(parts[i]) {
+                        parts[i] = stripLead(parts[i])
+                    }
+                }
+            }
+            segments.append(contentsOf: parts.map { ($0, hadDuration, index, fiche, nil) })
         }
 
-        for segment in segments {
+        // 섹션 머리글 판정 (미리 보기와 본 루프가 같은 기준을 쓴다)
+        /// 숫자 없는 머리글 줄인가 — 양이 없고 괄호 밖에 수·단위가 없다 ("Levain 20%"·"계란 2개"는 아니다).
+        /// 본반죽 머리글은 분량 표기가 붙어도 머리글이다 ("Final dough - 2 loaves")
+        func isPlainHeader(_ seg: Segment) -> Bool {
+            if seg.row != nil { return false }
+            let line = seg.text.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { return false }
+            if let grams = pickGrams(line), grams > 0 { return false }
+            let outer = numberTokens(in: line.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx))
+            return outer.isEmpty || (isMainDoughHeader(line) && outer.allSatisfy { $0.kind == .measure })
+        }
+        /// 양이 적힌 재료 줄인가 — 서술문("…넣어 섞는다", "Mix 500g flour …")은 아니다
+        func isIngredientLine(_ seg: Segment) -> Bool {
+            if let row = seg.row { return row.grams > 0 }
+            let line = seg.text.trimmingCharacters(in: .whitespaces)
+            if shouldSkip(line) { return false }
+            guard let grams = pickGrams(line), grams > 0 else { return false }
+            if isChatty(line.replacingOccurrences(of: #"[^\p{L}\p{N}!?]+$"#, with: "", options: rx)) { return false }
+            return stripLeadingSymbols(line).range(of: methodLead, options: rx) == nil
+        }
+        /// 머리글 바로 다음(빈 줄 건너)이 재료 줄인가 — 공정의 단계 제목("1. 반죽")·서술 속 낱말은 섹션 머리글이 아니다
+        func startsIngredients(_ index: Int) -> Bool {
+            for k in (index + 1)..<max(index + 1, segments.count)
+            where !segments[k].text.trimmingCharacters(in: .whitespaces).isEmpty {
+                return isIngredientLine(segments[k])
+            }
+            return false
+        }
+        /// 바로 앞 줄이 재료 줄인가 — 재료 목록 한가운데의 양 없는 줄("르방 (스타터)")은 섹션 머리글이 아니다
+        func followsIngredient(_ index: Int) -> Bool {
+            index > 0 && !segments[index - 1].text.trimmingCharacters(in: .whitespaces).isEmpty
+                && isIngredientLine(segments[index - 1])
+        }
+        /// from 뒤 첫 반죽 머리글("Final dough", "본반죽") 아래 묶음의 재료 무게 합 (없으면 0) — 때 낱말 묶음이 그보다 작으면
+        /// 본반죽 오토리즈가 아니라 빌드의 다음 단계다 ("다음날 아침 / 강력분 100g / 물 100g" 뒤 "본반죽 / 강력분 900g …")
+        func laterDoughGrams(_ from: Int) -> Double {
+            for k in from..<max(from, segments.count) {
+                let t = segments[k].text.trimmingCharacters(in: .whitespaces)
+                guard isPlainHeader(segments[k]), isMainDoughHeader(t) || isGenericDoughHeader(t) else { continue }
+                var j = k + 1
+                while j < segments.count, segments[j].text.trimmingCharacters(in: .whitespaces).isEmpty { j += 1 }
+                var sum = 0.0
+                while j < segments.count, !segments[j].text.trimmingCharacters(in: .whitespaces).isEmpty {
+                    if isIngredientLine(segments[j]) { sum += pickGrams(segments[j].text) ?? 0 }
+                    j += 1
+                }
+                return sum
+            }
+            return 0
+        }
+        /// 빌드 섹션 안의 머리글이 빌드의 다음 단계인가 — 그 아래 묶음(다음 빈 줄까지)이
+        /// - 먹이 낱말 머리글("2차 리프레시", "Second build", "2차 피딩") 아래에서는 소금이 없을 때,
+        /// - 그 밖에는 밀가루·물·르방뿐이면서 첫 재료가 넘겨받은 르방이거나, 머리글이 "Stage 2"이거나,
+        ///   머리글이 때 낱말("다음날", "Evening", "Le soir")이고 묶음이 먹이 크기일 때 — 앞 빌드의 다섯 배 이하이거나 뒤 본반죽
+        ///   묶음보다 가벼울 때(본반죽 오토리즈가 아니게). 때를 가리키는 반죽 낱말 머리글("Dough day")의 르방 첫 묶음도 먹이 크기여야 한다.
+        /// 다른 준비 단계(탕종·오토리즈·Soaker)나 반죽·믹싱 머리글은 때 낱말이 붙어도("Morning autolyse", "탕종 (전날 밤)")
+        /// 빌드가 아니다 — 반죽 낱말이 때를 가리키면("2차 리프레시 (반죽 4시간 전)", "Dough day morning") 그대로 단계다
+        func continuesBuild(_ index: Int) -> Bool {
+            let header = segments[index].text.trimmingCharacters(in: .whitespaces)
+            if header.range(
+                of:
+                    #"(?i)탕종|탕중|유다네|오토리즈|tangzhong|yudane|scald|soaker|autoly|(?<!(?:before|avant)[ \t]{1,3}(?:(?:the|la|le)[ \t]{1,3})?)(?:믹싱|반죽|mix|dough|pâte|pétri)(?!\p{L}*[ \t]*(?:전|당일|하는[ \t]*날|day))"#,
+                options: rx) != nil
+            {
+                return false
+            }
+            let feedHeader =
+                header.range(
+                    of: #"(?i)빌드|build|리프레[시쉬]|refresh|rafra[iî]ch|먹이|밥 ?주기|키우기|피딩|feed|급여"#, options: rx)
+                != nil
+            var any = false
+            var levainFirst = false
+            var blockGrams = 0.0
+            var k = index + 1
+            while k < segments.count, !segments[k].text.trimmingCharacters(in: .whitespaces).isEmpty {
+                defer { k += 1 }
+                guard isIngredientLine(segments[k]) else { continue }
+                let l = segments[k].text
+                if matchesLevain(l) {
+                    if !any { levainFirst = true }
+                } else if !matchesWater(l), !matchesFlour(l), !feedHeader || matchesSalt(l) {
+                    return false
+                }
+                blockGrams += pickGrams(l) ?? 0
+                any = true
+            }
+            guard any else { return false }
+            func feedSized() -> Bool { blockGrams <= 5 * buildTotal || blockGrams < laterDoughGrams(k) }
+            return
+                (levainFirst
+                && (header.range(of: #"(?i)믹싱|반죽|mix|dough|pâte|pétri"#, options: rx) == nil || feedSized()))
+                || feedHeader
+                || header.range(of: #"(?i)stage"#, options: rx) != nil
+                || (header.range(
+                    of:
+                        #"(?i)아침|저녁|밤|오전|오후|새벽|다음 ?날|당일|morning|afternoon|noon|evening|night|next day|matin|soir|lendemain|veille|nuit"#,
+                    options: rx) != nil
+                    && feedSized())
+        }
+        func isDoughHeader(at index: Int) -> Bool {
+            let seg = segments[index]
+            guard isPlainHeader(seg), startsIngredients(index) else { return false }
+            let line = seg.text.trimmingCharacters(in: .whitespaces)
+            return isMainDoughHeader(line) || isGenericDoughHeader(line)
+        }
+        // 반죽 머리글이 (공정 머리글 앞에) 하나라도 있는가 — 르방 낱말뿐인 머리글("Levain")을 빌드 섹션으로 읽을 조건
+        var doughHeaderExists = false
+        var amounts = 0
+        for (k, seg) in segments.enumerated() {
+            if isDoughHeader(at: k) {
+                doughHeaderExists = true
+                break
+            } else if amounts >= 2, isPlainHeader(seg), isMethodHeader(seg.text.trimmingCharacters(in: .whitespaces)) {
+                break
+            } else if isIngredientLine(seg) {
+                amounts += 1
+            }
+        }
+
+        for (index, segment) in segments.enumerated() {
             let line = segment.text.trimmingCharacters(in: .whitespaces)
             if section == .stopped { continue }
+            if let row = segment.row {
+                // 앱 배합표 행은 자리로 읽는다 — 이름에 다른 종류의 낱말이 있어도("아몬드가루", "토핑 소금", "Baker's flour")
+                // 밀가루 구간에서는 밀가루, 르방 행 뒤에서는 액체·이스트·기타 재료다
+                let beforeFlours = !ficheFlourSeen && !ficheSaltSeen
+                if isLevainBreakdownRow(line) {
+                    if beforeFlours {
+                        ficheTailPending = true
+                    } else {
+                        ficheFlours = false
+                        ficheTail = true
+                    }
+                    continue
+                }
+                if ficheTailPending, row.pct,
+                    !ficheFlours || (ficheSaltSeen && !flours.isEmpty && !matchesFlour(row.name)),
+                    !isFicheFixedLabel(row.name)
+                {
+                    ficheFlours = false
+                    ficheTail = true
+                    ficheTailPending = false
+                }
+                if row.pct, ficheFlours, !isFicheFixedLabel(row.name), !isFicheTailRow(line, row.name) {
+                    ficheFlourSeen = true
+                    if row.grams > 0 {
+                        flours.append(Flour(name: row.name, grams: row.grams))
+                        matched += 1
+                    }
+                    continue
+                }
+                if row.pct, ficheTail {
+                    if row.grams > 0 {
+                        if let ratio = waterRatioNote(line) {
+                            liquids.append(Liquid(name: row.name, grams: row.grams, waterRatio: ratio.ratio))
+                        } else if isFicheYeastLabel(row.name) {
+                            yeast.grams += row.grams
+                            if contains(row.name, ["인스턴트", "드라이", "instant", "dry", "sèche"]) {
+                                yeast.type = .instant
+                            }
+                        } else {
+                            extras.append(Extra(name: row.name, grams: row.grams))
+                        }
+                        matched += 1
+                    }
+                    continue
+                }
+                if row.pct, let rowHydration = ficheLevainHydration(row.name) {
+                    // 르방 행 — 수분율은 행 이름에 적힌 그대로다 (30~150% 밖이어도, 타입 낱말과 어긋나도)
+                    if beforeFlours {
+                        ficheTailPending = true
+                    } else {
+                        ficheFlours = false
+                        ficheTail = true
+                    }
+                    levainHydration = rowHydration
+                    levainHydrationExplicit = true
+                    if row.grams > 0 {
+                        levainGrams += row.grams
+                        matched += 1
+                    }
+                    continue
+                }
+                // % 괄호가 없는 행(합계)에서 꼬리 구간이 끝난다 — 물·바시나주·소금 행은 아래 일반 규칙으로
+                if !row.pct { ficheTail = false }
+                if row.pct, matchesSalt(row.name) { ficheSaltSeen = true }
+            }
+            // 빌드 섹션을 끝내는 재료 머리글("재료", "Ingredients")은 표 머리글 거르기보다 먼저 본다 —
+            // 빌드 재료가 나오기 전의 "르방 만들기 / 재료"는 빌드의 머리글이다
+            if section == .levainBuild, buildTotal > 0, isDoughHeader(at: index) {
+                section = .main
+                continue
+            }
             if shouldSkip(line) { continue }
-            if segment.fiche, matchesWater(line) { ficheFlours = false }
+            // 밀가루 행보다 먼저 온 물 행과 액체·이스트 행은 밀가루 구간을 닫지 않는다 (섞는 순서로 고친 배합표)
+            let holdFlourZone = segment.row.map { !ficheFlourSeen || isFicheTailRow(line, $0.name) } ?? false
+            if segment.fiche, matchesWater(line), !holdFlourZone { ficheFlours = false }
 
             let grams = pickGrams(line)
             // %는 괄호 안("(수분율 100%)")에도 오므로 전체에서 찾되,
@@ -616,12 +1101,27 @@ public enum RecipeTextParser {
                 // 괄호 밖에 컵·스푼·개수만 있는 줄은 그램을 모르는 재료 줄 — 섹션 헤더·제목 후보가 아니다
                 // ("본반죽 (빵 2개 분량)"은 머리글)
                 let outer = line.replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: rx)
-                if numberTokens(in: outer).contains(where: { $0.kind == .measure }) { continue }
+                if numberTokens(in: outer).contains(where: { $0.kind == .measure }), !isMainDoughHeader(line) {
+                    continue
+                }
                 // 숫자 없는 줄: 섹션 헤더 또는 제목 후보
-                if isLevainBuildHeader(line) {
+                if isLevainBuildHeader(line)
+                    || (doughHeaderExists && isBareLevainHeader(line) && isPlainHeader(segment)
+                        && !followsIngredient(index) && startsIngredients(index))
+                {
                     section = .levainBuild
                 } else if isMainDoughHeader(line) {
                     section = .main
+                } else if section == .levainBuild, buildTotal > 0, !matchesLevain(line), !isMethodHeader(line),
+                    isPlainHeader(segment), segment.lineIndex > 0,
+                    rawLines[segment.lineIndex - 1].trimmingCharacters(in: .whitespaces).isEmpty,
+                    line.components(separatedBy: .whitespaces).filter({ !$0.isEmpty }).count <= 4,
+                    startsIngredients(index), !continuesBuild(index)
+                {
+                    // 빌드 섹션은 빈 줄 뒤의 다른 섹션 머리글("Soaker", "토핑")에서도 끝난다 — 그 재료가 르방 무게에 들어가지 않게
+                    section = .main
+                } else if section == .levainBuild, buildTotal > 0, isPlainHeader(segment), !isMethodHeader(line) {
+                    buildStageStart = true
                 } else if matched >= 2, isMethodHeader(line) {
                     section = .stopped
                     methodStart = segment.lineIndex
@@ -632,17 +1132,35 @@ public enum RecipeTextParser {
                 continue
             }
 
+            // 글자 없이 수만 있는 조각("…, 230 20분")은 재료가 아니다
+            if segment.row == nil, line.range(of: #"\p{L}"#, options: rx) == nil { continue }
+
             matched += 1
 
             // 르방 빌드 섹션: 밀가루/물 비율로 수분율을 추정하고 총량만 기억한다
             if section == .levainBuild {
+                // 다음 단계가 앞 단계 르방의 일부로 시작하면("아침 / 르방 40g / 강력분 100g / 물 100g") 앞 단계는 그 양만 남는다 —
+                // 넘겨받은 르방을 종으로 다시 더하지 않게 (밀가루·물도 같은 비율로 줄인다)
+                let carried = buildStageStart && buildSeedSeen && matchesLevain(line) && grams <= buildTotal
+                buildStageStart = false
+                if carried {
+                    let k = grams / buildTotal
+                    buildFlour *= k
+                    buildWater *= k
+                    buildTotal = grams
+                    continue
+                }
                 buildTotal += grams
                 if matchesLevain(line) {
                     // 종(chef) — 총량에만 반영
+                    buildSeedSeen = true
                 } else if matchesWater(line) {
                     buildWater += grams
                 } else if matchesFlour(line) {
                     buildFlour += grams
+                } else {
+                    // 르방 낱말이 아닌 종("chef", "종", "lievito madre")도 종이다
+                    buildSeedSeen = true
                 }
                 continue
             }
@@ -705,7 +1223,7 @@ public enum RecipeTextParser {
             } else {
                 extras.append(Extra(name: rowName(line, fiche: segment.fiche), grams: grams))
             }
-            if flours.count == flourCount { ficheFlours = false }
+            if flours.count == flourCount, !holdFlourZone { ficheFlours = false }
         }
 
         // 르방 빌드 섹션 정산:

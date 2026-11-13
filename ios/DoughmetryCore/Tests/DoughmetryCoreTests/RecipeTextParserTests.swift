@@ -1170,7 +1170,7 @@ struct FicheRoundTripTests {
         소금  20.0 g  (1.8%)
         르방 리퀴드 100%  200.0 g  (18.2%)
           ↳ 속 밀가루  100.0 g  (PFF 9.1%)
-        우유  50.0 g  (4.5%)
+        우유  50.0 g  (4.5%) · 수분 88.0%
         인스턴트 이스트  2.0 g  (0.2%)
 
         총 밀가루  1100.0 g
@@ -1192,7 +1192,7 @@ struct FicheRoundTripTests {
         Salt  20.0 g  (1.8%)
         Liquid levain 100%  200.0 g  (18.2%)
           ↳ Flour in levain  100.0 g  (PFF 9.1%)
-        Milk  50.0 g  (4.5%)
+        Milk  50.0 g  (4.5%) · water 88.0%
         Instant yeast  2.0 g  (0.2%)
 
         Total flour  1100.0 g
@@ -1215,7 +1215,7 @@ struct FicheRoundTripTests {
         소금  20.0 g  (1.8%)
         르방 (리퀴드 liquide 100%)  200.0 g  (18.2%)
           ↳ 속 밀가루  100.0 g  (PFF 9.1%)
-        우유  50.0 g  (4.5%)
+        우유  50.0 g  (4.5%) · 수분 88.0%
         이스트 (인스턴트 드라이)  2.0 g  (0.2%)
 
         총 밀가루  1100.0 g
@@ -1459,5 +1459,872 @@ struct FicheRoundTripTests {
         }
         // 사용자 레시피의 "(PFF 9%)" 부연은 르방 줄을 지우지 않는다
         #expect(RecipeTextParser.parse("강력분 500g\n물 350g\n르방 200g (PFF 9%)").input.levain.grams == 200)
+    }
+
+    @Test("배합표 제목은 숫자·재료 낱말·섹션 낱말이 있어도 이름 그대로 읽는다")
+    func ficheTitleIsNameOnly() {
+        for title in [
+            "캉파뉴 2", "10월 캉파뉴", "캉파뉴 900g", "호밀 100", "르방 캉파뉴 만들기", "Levain build", "바게트 4개",
+            "캉파뉴 #2", "No. 2 @home", "Best sourdough ever!", "「주말」 캉파뉴",
+        ] {
+            for text in [Self.ko, Self.web] {
+                let r = RecipeTextParser.parse(
+                    RecipeTextParser.cleanForParsing(text.replacingOccurrences(of: "〔캉파뉴〕", with: "〔\(title)〕")))
+                #expect(r.name == title, "\(title)")
+                #expect(r.input.flours.map(\.name) == ["T65", "통밀"], "\(title)")
+                #expect(r.input.flours.map(\.grams) == [900, 100], "\(title)")
+                #expect(r.input.water == 620, "\(title)")
+                #expect(r.input.salt == 20, "\(title)")
+                #expect(r.input.levain.grams == 200, "\(title)")
+                #expect(r.input.extras.isEmpty, "\(title)")
+                // 분할은 제목이 아니라 배합표의 분할 줄에서 읽는다
+                #expect(r.pieces == 2, "\(title)")
+                #expect(r.matchedLineCount == 8, "\(title)")
+            }
+        }
+        // 이름이 비면 nil — 꾸밈만 있는 제목
+        #expect(
+            RecipeTextParser.parse("〔〕 fiche technique\n\nT65  900.0 g  (100.0%)\n물 (본반죽)  620.0 g").name == nil)
+    }
+
+    @Test("배합표 행은 이름에 다른 종류의 낱말이 있어도 자리대로 돌아온다")
+    func ficheRowsByPosition() {
+        let r = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                """
+                〔캉파뉴〕 fiche technique
+
+                Baker's flour  450.0 g  (40.9%)
+                Total wheat  50.0 g  (4.5%)
+                소금빵 믹스  500.0 g  (45.5%)
+                물레방아 통밀  100.0 g  (9.1%)
+                분할용 덧가루  0.0 g  (0.0%)
+                본반죽 물  620.0 g
+                바시나주  30.0 g
+                소금  20.0 g  (1.7%)
+                르방 리퀴드 100%  200.0 g  (16.7%)
+                  ↳ 속 밀가루  100.0 g  (PFF 8.3%)
+                Yeast water  50.0 g  (4.2%) · 수분 100.0%
+                르방 물  10.0 g  (0.8%) · 수분 90.0%
+                생이스트  5.0 g  (0.4%)
+                아몬드가루  50.0 g  (4.2%)
+                토핑 소금  3.0 g  (0.3%)
+                Egg wash  20.0 g  (1.7%)
+                건조 르방  10.0 g  (0.8%)
+                Nutritional yeast  5.0 g  (0.4%)
+                우유버터  30.0 g  (2.5%)
+                Total wheat bran  7.0 g  (0.6%)
+                호두, 건포도 50/50  80.0 g  (6.7%)
+                30분 불린 귀리  40.0 g  (3.3%)
+                버터 82% 250g 블록  25.0 g  (2.1%)
+                #씨앗 믹스  15.0 g  (1.3%)
+
+                총 밀가루  1200.0 g
+                총 물  829.0 g
+                총 수분율  69.1%
+                총 반죽 무게  2355.0 g
+
+                — Doughmetry · narudoc.github.io/doughmetry
+                """))
+        #expect(r.input.flours.map(\.name) == ["Baker's flour", "Total wheat", "소금빵 믹스", "물레방아 통밀"])
+        #expect(r.input.flours.map(\.grams) == [450, 50, 500, 100])
+        #expect(r.input.water == 620)
+        #expect(r.input.bassinage == 30)
+        #expect(r.input.salt == 20)
+        #expect(r.input.levain.grams == 200)
+        #expect(r.input.liquids.map(\.name) == ["Yeast water", "르방 물"])
+        #expect(r.input.liquids.map(\.grams) == [50, 10])
+        #expect(r.input.liquids.map(\.waterRatio) == [1, 0.9])
+        #expect(r.input.yeast == Yeast(type: .fresh, grams: 5))
+        #expect(
+            r.input.extras.map(\.name) == [
+                "아몬드가루", "토핑 소금", "Egg wash", "건조 르방", "Nutritional yeast", "우유버터", "Total wheat bran",
+                "호두, 건포도 50/50", "30분 불린 귀리", "버터 82% 250g 블록", "#씨앗 믹스",
+            ])
+        #expect(r.input.extras.map(\.grams) == [50, 3, 20, 10, 5, 30, 7, 80, 40, 25, 15])
+        #expect(r.matchedLineCount == 22)
+    }
+
+    @Test("배합표의 꼬리 구간은 합계 행에서 끝나고, 물 행이 없어도 소금·르방 행은 밀가루가 아니다")
+    func ficheTailEndsAtTotals() {
+        let r = RecipeTextParser.parse(
+            """
+            〔X〕 fiche technique
+
+            T65  900.0 g  (90.0%)
+            소금  20.0 g  (2.0%)
+            르방 리퀴드 100%  200.0 g  (20.0%)
+              ↳ 속 밀가루  100.0 g  (PFF 10.0%)
+            호두  80.0 g  (8.0%)
+            총 밀가루  1000.0 g
+            총 반죽 무게  1200.0 g
+            """)
+        #expect(r.input.flours.map(\.name) == ["T65"])
+        #expect(r.input.flours.map(\.grams) == [900])
+        #expect(r.input.salt == 20)
+        #expect(r.input.levain.grams == 200)
+        #expect(r.input.extras.map(\.name) == ["호두"])
+        #expect(r.input.extras.map(\.grams) == [80])
+        #expect(r.matchedLineCount == 4)
+    }
+
+    @Test("앱 제목(〔 〕)이 아닌 손으로 쓴 fiche technique 표는 예전처럼 낱말로 읽는다")
+    func handWrittenFicheUsesKeywords() {
+        let r = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                """
+                Baguette de tradition — fiche technique
+
+                Farine T65  1000 g  (100%)
+                Eau  700 g  (70%)
+                Sel  18 g  (1,8%)
+                Levure  5 g  (0,5%)
+                Levain liquide  100 g  (10%)
+                """))
+        #expect(r.name == "Baguette de tradition —")
+        #expect(r.input.flours.map(\.name) == ["Farine T65"])
+        #expect(r.input.flours.map(\.grams) == [1000])
+        #expect(r.input.water == 700)
+        #expect(r.input.salt == 18)
+        #expect(r.input.yeast.grams == 5)
+        #expect(r.input.levain.grams == 100)
+        // 한 칸만 띄운(OCR·손으로 고친) 앱 배합표 줄도 낱말로 읽는다
+        let ocr = RecipeTextParser.parse("〔캉파뉴〕 fiche technique\n\nT65 900 g\n물 620 g\n소금 20 g\n르방 200 g\n호두 80 g")
+        #expect(ocr.input.flours.map(\.grams) == [900])
+        #expect(ocr.input.water == 620)
+        #expect(ocr.input.salt == 20)
+        #expect(ocr.input.levain.grams == 200)
+        #expect(ocr.input.extras.map(\.name) == ["호두"])
+        #expect(ocr.input.extras.map(\.grams) == [80])
+        // 재료 뒤에 온 'fiche technique'로 끝나는 줄은 이름을 가로채지 않는다
+        let link = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "Pain de campagne\nFarine T65 500 g\nEau 350 g\nSel 10 g\nLevain 100 g\n\nTélécharger la fiche technique"))
+        #expect(link.name == "Pain de campagne")
+        #expect(link.input.flours.map(\.grams) == [500])
+        // 앱 제목 뒤라도 % 괄호가 붙은 물 행은 밀가루가 아니다 (손으로 고친 표)
+        let edited = RecipeTextParser.parse(
+            "〔캉파뉴〕 fiche technique\n강력분  500 g  (100%)\n물  350 g  (70%)\n소금  10 g  (2%)\n르방  100 g  (20%)")
+        #expect(edited.input.flours.map(\.name) == ["강력분"])
+        #expect(edited.input.flours.map(\.grams) == [500])
+        #expect(edited.input.water == 350)
+        #expect(edited.input.salt == 10)
+        #expect(edited.input.levain.grams == 100)
+    }
+
+    @Test("붙여넣으며 모양이 바뀐 앱 배합표도 자리로 읽는다 — 인용 기호·NBSP·탭·줄 사이 빈 줄")
+    func reshapedFiche() {
+        let rows = [
+            "〔피자〕 fiche technique",
+            "",
+            "Tipo 00  900.0 g  (90.0%)",
+            "물 (본반죽)  620.0 g",
+            "소금  20.0 g  (2.0%)",
+            "르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)",
+            "  ↳ 속 밀가루  100.0 g  (PFF 10.0%)",
+            "토핑 소금  5.0 g  (0.5%)",
+            "Milk powder  20.0 g  (2.0%)",
+            "",
+            "총 밀가루  1000.0 g",
+        ]
+        for text in [
+            rows.joined(separator: "\n"),
+            // 메일·메신저 인용
+            rows.map { $0.isEmpty ? ">" : "> \($0)" }.joined(separator: "\n"),
+            rows.map { "- \($0)" }.joined(separator: "\n"),
+            // 두 칸 공백이 공백 + NBSP로, 또는 탭으로 바뀐 붙여넣기
+            rows.joined(separator: "\n").replacingOccurrences(of: "  ", with: " \u{00A0}"),
+            rows.joined(separator: "\n").replacingOccurrences(of: "  ", with: "\t"),
+            // 줄마다 문단이 된 붙여넣기
+            rows.filter { !$0.isEmpty }.joined(separator: "\n\n"),
+        ] {
+            let r = RecipeTextParser.parse(RecipeTextParser.cleanForParsing(text))
+            #expect(r.name == "피자", "\(text)")
+            #expect(r.input.flours.map(\.name) == ["Tipo 00"], "\(text)")
+            #expect(r.input.flours.map(\.grams) == [900], "\(text)")
+            #expect(r.input.water == 620, "\(text)")
+            #expect(r.input.salt == 20, "\(text)")
+            #expect(r.input.levain.grams == 200, "\(text)")
+            #expect(r.input.liquids.isEmpty, "\(text)")
+            #expect(r.input.extras.map(\.name) == ["토핑 소금", "Milk powder"], "\(text)")
+            #expect(r.input.extras.map(\.grams) == [5, 20], "\(text)")
+        }
+    }
+
+    @Test("배합표 르방 행의 수분율은 30~150% 밖이거나 타입 낱말과 어긋나도 적힌 그대로다")
+    func ficheLevainRowHydration() {
+        func fiche(_ levain: String) -> ParsedRecipeText {
+            RecipeTextParser.parse(
+                "〔캉파뉴〕 fiche technique\n\nT65  900.0 g  (90.0%)\n본반죽 물  600.0 g\n소금  20.0 g  (2.0%)\n\(levain)\n  ↳ 속 밀가루  100.0 g  (PFF 10.0%)"
+            )
+        }
+        for (row, grams, hydration) in [
+            ("르방 리퀴드 166%  266.0 g  (26.6%)", 266.0, 1.66),
+            ("르방 (뒤흐 dur 25%)  125.0 g  (12.5%)", 125.0, 0.25),
+            ("르방 뒤흐 80%  180.0 g  (18.0%)", 180.0, 0.8),
+            ("Stiff levain 50%  150.0 g  (15.0%)", 150.0, 0.5),
+        ] {
+            let r = fiche(row)
+            #expect(r.input.levain.grams == grams, "\(row)")
+            #expect(r.input.levain.hydration == hydration, "\(row)")
+            #expect(r.levainHydrationExplicit, "\(row)")
+            #expect(r.input.flours.map(\.grams) == [900], "\(row)")
+        }
+        // 르방이 0 g이어도 수분율은 돌아온다
+        let zero = fiche("르방 (뒤흐 dur 50%)  0.0 g  (0.0%)")
+        #expect(zero.input.levain.grams == 0)
+        #expect(zero.input.levain.hydration == 0.5)
+    }
+
+    @Test("배합표에서 르방 행이 밀가루 행보다 먼저 와도 밀가루는 밀가루다")
+    func ficheLevainRowBeforeFlours() {
+        let ko =
+            "〔캉파뉴〕 fiche technique\n르방 리퀴드 (100%)  200.0 g  (20.0%)\n  ↳ 속 밀가루  100.0 g  (PFF 10.0%)\nT65  800.0 g  (80.0%)\n통밀  100.0 g  (10.0%)\n본반죽 물  620.0 g\n소금  20.0 g  (2.0%)"
+        let r = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing("\(ko)\n우유  50.0 g  (5.0%) · 수분 88.0%\n호두  100.0 g  (10.0%)"))
+        #expect(r.name == "캉파뉴")
+        #expect(r.input.flours.map(\.name) == ["T65", "통밀"])
+        #expect(r.input.flours.map(\.grams) == [800, 100])
+        #expect(r.input.water == 620)
+        #expect(r.input.salt == 20)
+        #expect(r.input.levain.grams == 200)
+        #expect(r.input.liquids.map(\.name) == ["우유"])
+        #expect(r.input.liquids.map(\.grams) == [50])
+        #expect(r.input.liquids.map(\.waterRatio) == [0.88])
+        #expect(r.input.extras.map(\.name) == ["호두"])
+        #expect(r.input.extras.map(\.grams) == [100])
+        let en = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "〔Campagne〕 fiche technique\nLiquid levain (100%)  200.0 g  (20.0%)\n  ↳ Flour in levain  100.0 g  (PFF 10.0%)\nT65  800.0 g  (80.0%)\nWhole wheat  100.0 g  (10.0%)\nMixing water  620.0 g\nSalt  20.0 g  (2.0%)"
+            ))
+        #expect(en.input.flours.map(\.name) == ["T65", "Whole wheat"])
+        #expect(en.input.flours.map(\.grams) == [800, 100])
+        #expect(en.input.water == 620)
+        #expect(en.input.extras.isEmpty)
+    }
+
+    @Test("섞는 순서로 고친 배합표 — 물·르방 행이 밀가루 행보다 먼저 와도 자리로 읽는다")
+    func ficheReorderedRows() {
+        let water = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "〔캉파뉴〕 fiche technique\n\n물 (본반죽)  620.0 g\n르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)\nT65  800.0 g  (80.0%)\nManitoba  200.0 g  (20.0%)\n소금  20.0 g  (2.0%)\n호두  80.0 g  (8.0%)"
+            ))
+        #expect(water.input.flours.map(\.name) == ["T65", "Manitoba"])
+        #expect(water.input.flours.map(\.grams) == [800, 200])
+        #expect([water.input.water, water.input.salt, water.input.levain.grams] == [620, 20, 200])
+        #expect(water.input.extras.map(\.name) == ["호두"])
+        #expect(water.input.extras.map(\.grams) == [80])
+        // 르방 행이 맨 앞이면 소금 행 뒤의 % 행은 꼬리(기타 재료)다
+        let levain = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)\nT65  1000.0 g  (100.0%)\n물 (본반죽)  620.0 g\n소금  20.0 g  (2.0%)\n아몬드가루  50.0 g  (5.0%)\n토핑 소금  5.0 g  (0.5%)"
+            ))
+        #expect(levain.input.flours.map(\.name) == ["T65"])
+        #expect(levain.input.flours.map(\.grams) == [1000])
+        #expect(levain.input.salt == 20)
+        #expect(levain.input.extras.map(\.name) == ["아몬드가루", "토핑 소금"])
+        #expect(levain.input.extras.map(\.grams) == [50, 5])
+    }
+}
+
+@Suite("섹션 머리글·조리 문장")
+struct SectionHeaderAndMethodTests {
+    struct Totals: Equatable, CustomStringConvertible {
+        var name: String?
+        var flour: Double
+        var water: Double
+        var salt: Double
+        var levain: Double
+        var hydration: Double
+        var extras: [String] = []
+
+        var description: String {
+            "name=\(name ?? "nil") flour=\(flour) water=\(water) salt=\(salt) levain=\(levain)@\(hydration) extras=\(extras)"
+        }
+    }
+
+    func totals(_ text: String) -> Totals {
+        let r = RecipeTextParser.parse(RecipeTextParser.cleanForParsing(text))
+        return Totals(
+            name: r.name, flour: r.input.flours.reduce(0) { $0 + $1.grams }, water: r.input.water,
+            salt: r.input.salt, levain: r.input.levain.grams, hydration: r.input.levain.hydration,
+            extras: r.input.extras.map { "\($0.name) \(fmtGrams($0.grams, .whole))" })
+    }
+
+    @Test("르방 낱말뿐인 머리글은 뒤에 반죽 머리글이 있을 때만 빌드 섹션이다")
+    func bareLevainHeader() {
+        #expect(
+            totals(
+                "Levain\n35g mature starter\n35g whole wheat flour\n35g bread flour\n70g water\n\nDough\n804g bread flour\n75g whole wheat flour\n691g water\n18g salt\n175g levain"
+            ) == Totals(name: nil, flour: 879, water: 691, salt: 18, levain: 175, hydration: 1))
+        for text in [
+            "[르방]\n스타터 20g\n밀가루 50g\n물 50g\n\n[본반죽]\n강력분 500g\n물 350g\n소금 10g\n르방 120g",
+            "Levain:\n20g starter\n50g flour\n50g water\n\nFinal dough:\n500g flour\n350g water\n10g salt\n120g levain",
+            "스타터\n밀가루 50g\n물 50g\n스타터 20g\n본반죽\n강력분 500g\n물 350g\n소금 10g",
+        ] {
+            #expect(
+                totals(text) == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1),
+                "\(text)")
+        }
+        #expect(
+            totals(
+                "Country Loaf\nFor the levain\n20g starter\n50g flour\n50g water\nFor the dough:\n500g bread flour\n350g water\n10g salt"
+            ) == Totals(name: "Country Loaf", flour: 500, water: 350, salt: 10, levain: 120, hydration: 1))
+        // 반죽 머리글이 뒤에 없으면 제목이다 — 재료가 르방으로 빨려 들어가지 않는다
+        for title in ["Levain", "르방", "Sourdough starter"] {
+            #expect(
+                totals("\(title)\n500g flour\n350g water\n10g salt\n100g starter")
+                    == Totals(name: title, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1),
+                "\(title)")
+        }
+    }
+
+    @Test("빌드 섹션은 '반죽'·'Dough' 같은 머리글에서도 끝난다")
+    func genericDoughHeader() {
+        for header in [
+            "반죽", "[반죽 재료]", "메인 반죽", "Dough", "Dough:", "For the dough:", "Final mix", "도우", "본반죽",
+            "MAIN DOUGH",
+        ] {
+            #expect(
+                totals("르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n\n\(header)\n강력분 500g\n물 350g\n소금 10g")
+                    == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1),
+                "\(header)")
+        }
+        // 빌드 섹션 밖에서는 그냥 제목이다
+        #expect(totals("Dough\n500g flour\n350g water\n10g salt\n100g starter").name == "Dough")
+    }
+
+    @Test("머리글 없이 온 조리 문장의 온도·횟수·분량은 재료가 아니다")
+    func methodSentences() {
+        let ko = "통밀 캉파뉴\n강력분 500g\n물 350g\n소금 10g\n르방 100g\n"
+        for line in [
+            "230도에서 40분 굽기", "오븐을 250도로 예열한다", "1. 섞는다\n2. 230도에서 40분 굽는다",
+            "250도까지 예열 후 230도에 20분", "실온 24도쯤에서 4시간", "오븐 250 예열", "30분 간격으로 3번 접기",
+        ] {
+            #expect(
+                totals(ko + line)
+                    == Totals(name: "통밀 캉파뉴", flour: 500, water: 350, salt: 10, levain: 100, hydration: 1),
+                "\(line)")
+        }
+        let en = "Country Loaf\n450g bread flour\n375g water\n10g salt\n100g starter\n"
+        for line in [
+            "Bake at 450F for 45 minutes", "Bake at 230 C for 45 minutes", "Bake at 450 degrees for 45 minutes",
+            "220-230C for 40 min", "Preheat oven to 250C.", "Preheat Dutch oven to 500", "Stretch and fold 3 times",
+            "Do 4 sets of folds", "Rest 30 min, fold 3 times.", "Shape into 2 boules",
+            "Score and bake 20 minutes covered, 25 uncovered", "Serves 8", "Makes 12 rolls", "Yield: 2",
+            "Préchauffer le four à 250 C", "Faire 3 rabats",
+        ] {
+            #expect(
+                totals(en + line)
+                    == Totals(name: "Country Loaf", flour: 450, water: 375, salt: 10, levain: 100, hydration: 1),
+                "\(line)")
+        }
+        // 르방 빌드 섹션의 온도 줄도 르방 무게에 더해지지 않는다
+        #expect(
+            totals("르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n25도에서 8시간\n본반죽\n강력분 500g\n물 350g\n소금 10g").levain
+                == 120)
+    }
+
+    @Test("온도·조리 낱말이 든 재료 줄은 그대로 읽는다")
+    func ingredientLinesWithMethodWords() {
+        let base = "강력분 500g\n소금 10g\n르방 100g\n"
+        // 온도 뒤에 조사가 붙어도 앞의 양은 물이다
+        #expect(totals(base + "물 350 30도로 데워서").water == 350)
+        #expect(totals(base + "water 350 30C").water == 350)
+        for (line, extra) in [
+            ("구운 호두 80", "구운 호두 80"), ("발효 버터 50", "발효 버터 50"), ("오븐 건조 토마토 50", "오븐 건조 토마토 50"),
+            ("포도 30", "포도 30"), ("도우 컨디셔너 5", "도우 컨디셔너 5"),
+            ("Oven-dried tomatoes 50", "Oven-dried tomatoes 50"), ("Baking powder 5", "Baking powder 5"),
+            ("Roasted walnuts 80", "Roasted walnuts 80"), ("Vitamin C 2g", "Vitamin C 2"),
+            ("Bake-stable chocolate 80", "Bake-stable chocolate 80"),
+        ] {
+            #expect(totals(base + "물 350g\n" + line).extras == [extra], "\(line)")
+        }
+    }
+
+    @Test("르방 낱말 머리글은 제목·재료 줄·베이커스 % 줄·공정 속 낱말과 헷갈리지 않는다")
+    func bareLevainHeaderGuards() {
+        // 뒤쪽 공정의 단계 제목 "1. 반죽"은 반죽 머리글이 아니다 — '재료' 머리글에서 빌드가 끝난다
+        #expect(
+            totals("르방\n스타터 20g\n강력분 40g\n물 40g\n\n재료\n강력분 500g\n물 350g\n소금 10g\n\n만드는 법\n1. 반죽\n2. 굽기")
+                == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1))
+        // 제목이 'Levain'뿐이고 공정에만 'Dough' 줄이 있다
+        #expect(
+            totals("Levain\n500g flour\n350g water\n10g salt\n100g starter\n\nMethod\nDough\nMix the final dough and rest.")
+                == Totals(name: "Levain", flour: 500, water: 350, salt: 10, levain: 100, hydration: 1))
+        // 베이커스 % 요약 줄 "Levain 20%"는 머리글이 아니다
+        #expect(
+            totals(
+                "Country Sourdough\nHydration 75%\nLevain 20%\n\n500g bread flour\n375g water\n100g levain\n10g salt\n\nDough\nMix everything and rest 30 min."
+            ) == Totals(name: "Country Sourdough", flour: 500, water: 375, salt: 10, levain: 100, hydration: 1))
+        // 재료 목록 한가운데의 양 없는 르방 줄은 머리글이 아니다
+        #expect(
+            totals("[재료]\n강력분 500g\n물 350g\n소금 10g\n르방 (스타터)\n올리브오일 20g\n호두 80g\n\n[반죽]\n강력분 50g을 덧가루로 쓴다").extras
+                == ["올리브오일 20", "호두 80"])
+        // 본반죽 재료 뒤의 빌드 섹션 — 그 뒤 '반죽' 단계의 서술문은 재료가 아니다
+        #expect(
+            totals(
+                "강력분 500g\n물 350g\n소금 10g\n르방 100g\n\n르방 만들기\n스타터 20g\n밀가루 40g\n물 40g\n\n반죽\n물 350g에 르방 100g을 풀고 강력분 500g을 넣어 섞는다\n소금 10g은 30분 뒤에 넣는다"
+            ) == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1))
+        // '르방 만들기' 바로 다음의 '재료'는 빌드의 머리글이다
+        #expect(
+            totals("르방 만들기\n재료\n스타터 20g\n밀가루 50g\n물 50g\n\n본반죽\n재료\n강력분 500g\n물 350g\n소금 10g")
+                == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1))
+    }
+
+    @Test("르방·반죽 머리글의 여러 표기")
+    func headerVariants() {
+        for header in [
+            "반죽 만들기", "반죽하기", "메인반죽", "빵 반죽", "Dough Mix", "Pâte", "Pétrissage", "재료", "Ingredients",
+            "Final dough - 2 loaves", "Dough (makes 2 loaves)", "Autolyse", "Mix",
+        ] {
+            #expect(
+                totals("르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n\n\(header)\n강력분 500g\n물 350g\n소금 10g")
+                    == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1),
+                "\(header)")
+        }
+        for (levain, dough) in [
+            ("Leaven", "Dough"), ("르방 (전날 밤)", "본반죽"), ("르방 준비", "반죽"), ("Pour le levain", "Pour la pâte"),
+            ("Levain (8:00 a.m.)", "Dough (1:00 p.m.)"), ("**Levain**", "**Dough**"), ("Pre-ferment", "Final dough"),
+        ] {
+            #expect(
+                totals("\(levain)\n스타터 20g\n밀가루 50g\n물 50g\n\n\(dough)\n강력분 500g\n물 350g\n소금 10g")
+                    == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1),
+                "\(levain)")
+        }
+        // 빌드 섹션은 빈 줄 뒤의 다른 섹션 머리글에서도 끝난다
+        #expect(
+            totals(
+                "Multigrain Sourdough\n\nLevain\n20g starter\n50g flour\n50g water\n\nSoaker\n100g seed mix\n100g boiling water\n\nDough\n450g bread flour\n50g whole wheat flour\n300g water\n10g salt"
+            )
+                == Totals(
+                    name: "Multigrain Sourdough", flour: 500, water: 400, salt: 10, levain: 120, hydration: 1,
+                    extras: ["seed mix 100"]))
+        // 본반죽 뒤에 온 르방 섹션
+        #expect(
+            totals(
+                "Seeded Sourdough\n\nDough\n450g bread flour\n50g rye flour\n375g water\n10g salt\n100g levain\n\nLevain\n20g starter\n40g flour\n40g water"
+            ) == Totals(name: "Seeded Sourdough", flour: 500, water: 375, salt: 10, levain: 100, hydration: 1))
+    }
+
+    @Test("조리 문장의 여러 표기 — 조사 붙은 온도·믹서 단수·쉼표로 이은 줄·분량 줄")
+    func methodSentenceVariants() {
+        let ko = "통밀 캉파뉴\n강력분 500g\n물 350g\n소금 10g\n르방 100g\n"
+        for line in [
+            "물은 30도가 좋아요", "230도에서는 뚜껑 덮고 20분", "28도를 넘지 않게 발효", "250도부터 시작해 230도로 낮춘다",
+            "믹싱 1단 3분, 2단 5분", "스팀 250 15분", "물온도 30", "코일폴드 2세트", "오븐 250 예열, 230 20분, 210 20분",
+        ] {
+            #expect(
+                totals(ko + line)
+                    == Totals(name: "통밀 캉파뉴", flour: 500, water: 350, salt: 10, levain: 100, hydration: 1),
+                "\(line)")
+        }
+        let en = "Country Loaf\n450g bread flour\n375g water\n10g salt\n100g starter\n"
+        for line in [
+            "Dutch oven 475, lid on 20, lid off 25", "Oven 450", "Then bake at 450", "Bake at 230c for 40 min",
+            "Makes 2 loaves (900 g each)", "Makes 100 g levain", "Step 2: add 20 more", "Add salt, rest 30",
+            "Use 2 bannetons", "Dough temp 78", "Enfournez 25", "Pour 2 pains",
+            "Use when it has risen about 2.5 times.",
+        ] {
+            #expect(
+                totals(en + line)
+                    == Totals(name: "Country Loaf", flour: 450, water: 375, salt: 10, levain: 100, hydration: 1),
+                "\(line)")
+        }
+        // 꾸밈말에 조리 낱말이 든 재료는 남는다
+        #expect(totals(ko + "오븐에 구운 호두 80\n접기용 버터 250").extras == ["오븐에 구운 호두 80", "접기용 버터 250"])
+        // 도 기호 없는 'C'가 컵·부피일 수 있는 줄은 건드리지 않는다
+        let cc = RecipeTextParser.parse(RecipeTextParser.cleanForParsing("강력분 300g\n우유 200 c.c."))
+        #expect(cc.input.liquids.map(\.grams) == [200])
+        #expect(RecipeTextParser.parse("12 C bread flour\n5 C water").input.flours.map(\.grams) == [12])
+    }
+
+    @Test("여러 단계 르방 빌드는 한 빌드로 읽고, 탕종 같은 다른 섹션에서 끝난다")
+    func multiStageBuild() {
+        #expect(
+            totals("르방 만들기\n스타터 10g\n밀가루 20g\n물 20g\n\n2차 리프레시\n밀가루 100g\n물 100g\n\n본반죽\n강력분 500g\n물 350g\n소금 10g")
+                == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 250, hydration: 1))
+        // 먹이 낱말이 없어도 때를 적은 머리글 아래가 르방·밀가루·물뿐이면 다음 단계다
+        #expect(
+            totals(
+                "르방 뒤흐 리프레시\n르방 100g\n밀가루 200g\n물 100g\n\n다음날\n르방 100g\n밀가루 200g\n물 100g\n\n본반죽\n강력분 1000g\n물 680g\n소금 20g\n르방 뒤흐 200g"
+            ) == Totals(name: nil, flour: 1000, water: 680, salt: 20, levain: 200, hydration: 0.5))
+        for header in ["Second build", "Evening"] {
+            #expect(
+                totals(
+                    "Levain\n20g starter\n50g flour\n50g water\n\n\(header)\n100g flour\n100g water\n\nDough\n450g bread flour\n300g water\n10g salt"
+                ) == Totals(name: nil, flour: 450, water: 300, salt: 10, levain: 320, hydration: 1),
+                "\(header)")
+        }
+        // 탕종(밀가루 + 물)은 르방 빌드가 아니다 — 본반죽의 밀가루·물이다
+        #expect(
+            totals(
+                "Levain\n20g starter\n50g flour\n50g water\n\nTangzhong\n25g flour\n125g water\n\nDough\n450g bread flour\n200g water\n10g salt"
+            ) == Totals(name: nil, flour: 475, water: 325, salt: 10, levain: 120, hydration: 1))
+    }
+
+    @Test("분량 머리·조리 동사 뒤에 이어 쓴 배합은 머리만 떼고 읽는다")
+    func ingredientsAfterYieldOrMethodLead() {
+        let fr = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "Pour 2 pains : 1 kg de farine T65, 700 g d'eau, 20 g de sel, 200 g de levain"))
+        #expect(fr.input.flours.map(\.name) == ["de farine T65"])
+        #expect(fr.input.flours.map(\.grams) == [1000])
+        #expect([fr.input.water, fr.input.salt, fr.input.levain.grams] == [700, 20, 200])
+        let en = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing("Makes 2 loaves: 1000g flour, 700g water, 20g salt, 200g starter"))
+        #expect(en.input.flours.map(\.name) == ["flour"])
+        #expect(en.input.flours.map(\.grams) == [1000])
+        #expect([en.input.water, en.input.salt, en.input.levain.grams] == [700, 20, 200])
+        #expect(en.pieces == 2)
+        // 쌍점 뒤가 배합이 아니면 분량 줄 그대로다
+        for line in ["Yield: 2", "Makes 2: 900 g each"] {
+            #expect(
+                totals("Country Loaf\n\(line)\n450g bread flour\n375g water\n10g salt\n100g starter")
+                    == Totals(name: "Country Loaf", flour: 450, water: 375, salt: 10, levain: 100, hydration: 1),
+                "\(line)")
+        }
+        for text in [
+            "Mix flour 500, water 350, salt 10, starter 100", "Mix: flour 500, water 350, salt 10, starter 100",
+            "반죽온도 26 / 강력분 500 / 물 350 / 소금 10 / 르방 100",
+        ] {
+            #expect(
+                totals(text) == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1),
+                "\(text)")
+        }
+        #expect(
+            RecipeTextParser.parse("Mix flour 500, water 350, salt 10, starter 100").input.flours.map(\.name)
+                == ["flour"])
+    }
+
+    @Test("괄호 속 메모·꾸밈말에 든 조리 낱말은 재료 줄을 지우지 않는다")
+    func methodWordsInNotes() {
+        let r = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing("강력분 500g\n물 350g\n소금 10g\n르방 100g\n호두 80 (10분 굽기)\n크랜베리 60 (럼에 불리기)"))
+        #expect(r.input.extras.map(\.grams) == [80, 60])
+        for line in ["Room temp water 325", "Cool water 325", "Room temperature water 325"] {
+            #expect(
+                totals("Bread flour 450\n\(line)\nSalt 10\nStarter 100")
+                    == Totals(name: nil, flour: 450, water: 325, salt: 10, levain: 100, hydration: 1),
+                "\(line)")
+        }
+        // 재료가 뒤따르지 않는 cool·temperature 줄은 여전히 조리 문장이다
+        #expect(
+            totals("Bread flour 450g\nwater 325g\nSalt 10g\nStarter 100g\nCool 2 hours on a rack\nRoom temperature 24")
+                == Totals(name: nil, flour: 450, water: 325, salt: 10, levain: 100, hydration: 1))
+    }
+
+    @Test("폭 없는 공백·BOM만 든 줄은 빈 줄이다")
+    func zeroWidthLines() {
+        #expect(
+            totals("르방\n\u{200B}\n스타터 20g\n밀가루 50g\n물 50g\n\u{200B}\n본반죽\n\u{200B}\n강력분 500g\n물 350g\n소금 10g")
+                == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1))
+        #expect(
+            totals("르방 만들기\n스타터 20g\n밀가루 50g\n물 50g\n\u{200B}\n토핑\n오트밀 30g\n\u{200B}\n본반죽\n강력분 500g\n물 350g\n소금 10g")
+                == Totals(
+                    name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1, extras: ["오트밀 30"]))
+        #expect(
+            totals("450g bread flour\n375g water\n10g salt\n\u{FEFF}Step 2: add 20 more")
+                == Totals(name: nil, flour: 450, water: 375, salt: 10, levain: 0, hydration: 1))
+    }
+    @Test("빌드의 다음 단계와 다른 준비 단계를 가린다")
+    func buildStagesAndOtherPreps() {
+        func t(_ flour: Double, _ water: Double, _ salt: Double, _ levain: Double) -> Totals {
+            Totals(name: nil, flour: flour, water: water, salt: salt, levain: levain, hydration: 1)
+        }
+        // 때 낱말이 붙은 오토리즈·탕종·Soaker는 본반죽의 밀가루·물이다
+        #expect(
+            totals("Levain\nstarter 20g\nflour 50g\nwater 50g\n\nMorning autolyse\nbread flour 450g\nwater 330g\n\nMix\nlevain 100g\nsalt 10g")
+                == t(450, 330, 10, 100))
+        #expect(
+            totals("르방 만들기\n스타터 20g\n강력분 50g\n물 50g\n\n탕종 (전날 밤)\n강력분 30g\n물 150g\n\n본반죽\n강력분 470g\n소금 9g")
+                == t(500, 150, 9, 120))
+        #expect(
+            totals(
+                "Levain\n20g starter\n50g flour\n50g water\n\nOvernight soaker\n100g flour\n100g water\n\nDough\n450g bread flour\n300g water\n10g salt"
+            ) == t(550, 400, 10, 120))
+        // 먹이·때 낱말의 여러 표기
+        for header in ["2차 피딩", "2차 리프레쉬", "밥 주기"] {
+            #expect(
+                totals("르방 만들기\n스타터 10g\n강력분 20g\n물 20g\n\n\(header)\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g")
+                    == t(800, 600, 18, 250), "\(header)")
+        }
+        #expect(
+            totals(
+                "Levain\n10g starter\n20g flour\n20g water\n\nAfternoon\n100g flour\n100g water\n\nDough\n800g bread flour\n600g water\n18g salt"
+            ) == t(800, 600, 18, 250))
+        #expect(
+            totals("Levain\nLevain 20 g\nfarine 40 g\neau 40 g\n\nLe soir\nfarine 100 g\neau 100 g\n\nPâte\nfarine T65 900 g\neau 630 g\nsel 18 g")
+                == t(900, 630, 18, 300))
+        // 먹이 낱말이 있어도 반죽·믹싱 머리글이나 소금이 든 묶음은 본반죽이다
+        #expect(
+            totals(
+                "Levain build\nstarter 20g\nflour 100g\nwater 100g\n\nSecond stage: dough\nbread flour 900g\nwater 650g\nlevain 200g\nsalt 20g"
+            ) == t(900, 650, 20, 200))
+        #expect(
+            totals("Levain build\nstarter 20g\nflour 100g\nwater 100g\n\nMixing\nbread flour 900g\nwater 650g\nlevain 200g\n\nSalt 20g")
+                == t(900, 650, 20, 200))
+    }
+
+    @Test("다음 단계가 넘겨받은 르방으로 시작하면 앞 단계는 그 양만 남는다")
+    func carriedLevain() {
+        #expect(
+            totals("르방 만들기\n스타터 20g\n강력분 100g\n물 100g\n\n아침\n르방 40g\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g")
+                .levain == 240)
+        #expect(
+            totals(
+                "르방 만들기\n스타터 10g\n강력분 20g\n물 20g\n\n2차 리프레시\n1차 르방 50g\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n르방 전량\n소금 18g"
+            ).levain == 250)
+        #expect(
+            totals(
+                "Levain\n20g starter\n50g flour\n50g water\n\nSecond build\nlevain 20g\nflour 100g\nwater 100g\n\nDough\n450g bread flour\n300g water\n10g salt"
+            ) == Totals(name: nil, flour: 450, water: 300, salt: 10, levain: 220, hydration: 1))
+    }
+
+    @Test("머리글의 시각은 재료 양이 아니다")
+    func clockTimesInHeaders() {
+        for text in [
+            "르방 (전날 밤 10시)\n스타터 20g\n강력분 50g\n물 50g\n\n본반죽 (아침 8시)\n강력분 500g\n물 350g\n소금 10g",
+            "르방 만들기 (밤 10시)\n스타터 20g\n강력분 50g\n물 50g\n\n본반죽\n강력분 500g\n물 350g\n소금 10g",
+            "Levain (10 p.m.)\n20g starter\n50g flour\n50g water\n\nDough (8 a.m.)\n500g flour\n350g water\n10g salt",
+        ] {
+            #expect(
+                totals(text) == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 120, hydration: 1),
+                "\(text)")
+        }
+        for line in ["아침 8시에 반죽 시작", "아침 8시 반죽"] {
+            #expect(totals("캉파뉴\n강력분 500\n물 350\n소금 10\n르방 100\n\(line)").extras.isEmpty, "\(line)")
+        }
+        // 시럽은 시각이 아니다
+        #expect(totals("메이플 시럽 30g\n강력분 500g\n물 350g").extras == ["메이플 시럽 30"])
+    }
+
+    @Test("분량 줄 뒤의 배합 — 줄표 구분·액체나 이스트가 먼저 오는 목록")
+    func yieldLeadVariants() {
+        for (text, flour) in [
+            ("Makes 2 loaves – 1000g flour, 700g water, 20g salt, 200g starter", 1000.0),
+            ("Makes 2 loaves - 1000g flour, 700g water, 20g salt, 200g starter", 1000.0),
+            ("Yield: 2 loaves: 1000g flour, 700g water, 20g salt, 200g starter", 1000.0),
+            ("Serves 8 — 500g flour, 350g water, 10g salt, 100g starter", 500.0),
+        ] {
+            let r = RecipeTextParser.parse(RecipeTextParser.cleanForParsing(text))
+            #expect(r.input.flours.map(\.name) == ["flour"], "\(text)")
+            #expect(r.input.flours.map(\.grams) == [flour], "\(text)")
+        }
+        for line in ["Makes 2-3 loaves", "Yield: 2 loaves – about 900 g each"] {
+            #expect(
+                totals("Country Loaf\n\(line)\n450g bread flour\n375g water\n10g salt\n100g starter")
+                    == Totals(name: "Country Loaf", flour: 450, water: 375, salt: 10, levain: 100, hydration: 1),
+                "\(line)")
+        }
+        let milk = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing("Makes 12 rolls: 400g milk, 600g flour, 10g salt, 60g butter, 120g starter"))
+        #expect(milk.input.liquids.map(\.name) == ["milk"])
+        #expect(milk.input.liquids.map(\.grams) == [400])
+        #expect(milk.input.liquids.map(\.waterRatio) == [0.88])
+        #expect(milk.input.flours.map(\.grams) == [600])
+        #expect(milk.input.extras.map(\.name) == ["butter"])
+        #expect(milk.input.extras.map(\.grams) == [60])
+        #expect(
+            RecipeTextParser.parse(RecipeTextParser.cleanForParsing("Serves 4: 3g yeast, 500g flour, 325g water, 10g salt"))
+                .input.yeast.grams == 3)
+        let lait = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "Pour 6 personnes : 300 g de lait, 500 g de farine, 10 g de sel, 100 g de levain"))
+        #expect(lait.input.liquids.map(\.grams) == [300])
+    }
+
+    @Test("조리 동사로 이어 쓴 배합 — 뒤 조각의 동사도 떼고, 굽기 줄의 스팀 물은 거른다")
+    func methodLeadIngredientLists() {
+        for text in [
+            "Autolyse flour 500, water 350, add levain 100, salt 10",
+            "Mélangez farine 500, eau 350, ajoutez sel 10, levain 100",
+        ] {
+            #expect(
+                totals(text) == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1),
+                "\(text)")
+        }
+        #expect(totals("Mix flour 500, water 350, add salt 10").salt == 10)
+        // 머리 조각이 조리 문장이면 뒤 조각의 소금을 다시 더하지 않는다
+        #expect(totals("Bread flour 500\nWater 350\nSalt 10\nStarter 100\nRest 30, add salt 10").salt == 10)
+        for line in [
+            "오븐 250 예열, 끓는 물 200 붓기", "Preheat oven 250, pour boiling water 200 into tray",
+            "Four 250, eau 100 dans le lèche-frite",
+        ] {
+            #expect(totals("강력분 500\n물 350\n소금 10\n르방 100\n\n\(line)").water == 350, "\(line)")
+        }
+        // 괄호 밖에 글자가 없는 굽기 줄
+        #expect(totals("강력분 500\n물 350\n소금 10\n르방 100\n230 (20분 굽기)\n250 (예열)").extras.isEmpty)
+    }
+
+    @Test("온도 낱말이 꾸미는 재료 줄은 남고 온도 줄은 걸러진다")
+    func temperatureWords() {
+        func line(_ l: String) -> Totals { totals("Bread flour 450\n\(l)\nSalt 10\nStarter 100") }
+        for (l, water) in [
+            ("Room temp. water 325", 325.0), ("Cool tap water 330", 330.0), ("Cool\u{00A0}water 325", 325.0),
+            ("Room temp\u{00A0}water 325", 325.0), ("Water 350 room temp", 350.0), ("Water at room temp 330", 330.0),
+            ("Water, room temp 325", 325.0),
+        ] {
+            #expect(line(l).water == water, "\(l)")
+        }
+        #expect(totals("Ingredients (grams)\nBread flour 450\nRoom temp active starter 100\nWater 300\nSalt 9").levain == 100)
+        for l in ["Room temp whole milk 320", "Milk, room temperature 320"] {
+            let r = RecipeTextParser.parse(RecipeTextParser.cleanForParsing("Bread flour 450\n\(l)\nSalt 10\nStarter 100"))
+            #expect(r.input.liquids.map(\.grams) == [320], "\(l)")
+        }
+        #expect(
+            totals(
+                "Bread flour 450\nWater temp 30\nWater 330\nSalt 10\nStarter 100\nProof at room temp 24\nRoom temp 24\nDough temp 78\nTemp of the water 30\nCool 30\nCool on rack 2 hours"
+            ) == Totals(name: nil, flour: 450, water: 330, salt: 10, levain: 100, hydration: 1))
+    }
+
+    @Test("로마자·숫자 옆의 폭 없는 공백은 띄어쓰기다")
+    func zeroWidthSpaceAsSpace() {
+        #expect(
+            totals("Bread flour 450g\nWater 300g\n10g\u{200B}salt\nStarter 100g")
+                == Totals(name: nil, flour: 450, water: 300, salt: 10, levain: 100, hydration: 1))
+        #expect(totals("bread flour 450g\nwater\u{200B}300g\nsalt 9g").water == 300)
+        #expect(
+            totals("강\u{200B}력분 500g\n물\u{200B}350g\n소금 10g\n르방 100g")
+                == Totals(name: nil, flour: 500, water: 350, salt: 10, levain: 100, hydration: 1))
+    }
+    @Test("빌드 단계 판정이 지나치지 않는다 — 때를 가리키는 반죽 낱말·이름 모를 밀가루·큰 오토리즈·뒤에 쓴 종")
+    func buildStageGuards() {
+        func t(_ flour: Double, _ water: Double, _ salt: Double, _ levain: Double) -> Totals {
+            Totals(name: nil, flour: flour, water: water, salt: salt, levain: levain, hydration: 1)
+        }
+        #expect(
+            totals(
+                "르방 만들기\n스타터 20g\n강력분 50g\n물 50g\n\n2차 리프레시 (반죽 4시간 전)\n강력분 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g\n르방 전량"
+            ) == t(800, 600, 18, 320))
+        // "Dough day morning"은 때 — 넘겨받은 50g이 둘째 단계의 시작이다
+        #expect(
+            totals(
+                "Levain build (Friday night)\n10g starter\n20g whole wheat flour\n20g water\n\nDough day morning\n50g levain\n100g bread flour\n100g water\n\nFinal dough\n800g bread flour\n600g water\n18g salt\nall of the levain"
+            ) == t(800, 600, 18, 250))
+        // 먹이 머리글 아래의 밀가루 이름을 몰라도 소금이 없으면 빌드다
+        #expect(
+            totals(
+                "Levain build\n20g starter\n50g bread flour\n50g water\n\nSecond build\n100g wholemeal\n100g water\n\nDough\n800g bread flour\n600g water\n18g salt\nall of the levain"
+            ) == t(800, 600, 18, 320))
+        #expect(
+            totals(
+                "르방 만들기\n스타터 20g\n강력분 50g\n물 50g\n\n2차 리프레시\n백밀 100g\n물 100g\n\n본반죽\n강력분 800g\n물 600g\n소금 18g\n르방 전량"
+            ) == t(800, 600, 18, 320))
+        // 때 낱말 아래의 큰 밀가루·물 묶음은 본반죽(오토리즈)이다
+        #expect(
+            totals(
+                "Levain (la veille)\nchef 20 g\nfarine T80 50 g\neau 50 g\n\nLe lendemain matin\nfarine T65 900 g\neau 630 g\n\nPétrissage\nlevain 120 g\nsel 18 g"
+            ) == t(900, 630, 18, 120))
+        #expect(
+            totals(
+                "Levain build\n20g starter\n50g flour\n50g water\n\nSaturday afternoon\n900g bread flour\n630g water\n\nFinal mix\n120g levain\n18g salt"
+            ) == t(900, 630, 18, 120))
+        // 종을 뒤에 쓴 한 단계 빌드의 안내 줄은 단계가 아니다
+        #expect(
+            totals(
+                "Levain (night before)\n100g bread flour\n100g water\nStir together, then add:\n20g mature starter\n\nDough\n800g bread flour\n560g water\n18g salt\nall of the levain"
+            ) == t(800, 560, 18, 220))
+    }
+
+    @Test("분량·조리·온도 규칙이 지나치지 않는다 — 요약 줄·굽기 날·스팀·온도 메모·수 안의 폭 없는 공백")
+    func yieldMethodTemperatureGuards() {
+        #expect(
+            totals(
+                "Basic sourdough\nMakes 1 loaf – 500 g flour, 70% hydration\n\n450g bread flour\n50g rye\n350g water\n10g salt\n100g starter"
+            ) == Totals(name: "Basic sourdough", flour: 500, water: 350, salt: 10, levain: 100, hydration: 1))
+        for (text, name) in [
+            ("Makes 2 loaves — 900 g each: flour 1000, water 700, salt 20, levain 200", "flour"),
+            ("Makes 2 loaves (850 – 900 g each): bread flour 1000, water 700, salt 20, starter 200", "bread flour"),
+        ] {
+            let r = RecipeTextParser.parse(RecipeTextParser.cleanForParsing(text))
+            #expect(r.input.flours.map(\.name) == [name], "\(text)")
+            #expect(r.input.flours.map(\.grams) == [1000], "\(text)")
+        }
+        #expect(
+            totals("Sourdough schedule\nFriday night: starter 20, flour 50, water 50\nBake day: flour 500, water 350, salt 10, levain 100")
+                == Totals(name: "Sourdough schedule", flour: 550, water: 400, salt: 10, levain: 120, hydration: 1))
+        #expect(totals("Mix flour 500, water 350, levain 100, salt 10, bake at 230 with water 50 for steam").water == 350)
+        let notes = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "Country sourdough\nBread flour 450\nWhole wheat 50\nWater 350\nSalt 10\nLevain 100\nTarget temp for water: 27\nCool the milk to 30\nKeep the levain at room temp (24-26)\nIf your room temp is above 26, use cold water"
+            ))
+        #expect([notes.input.water, notes.input.levain.grams] == [350, 100])
+        #expect(notes.input.liquids.isEmpty)
+        #expect(totals("Water 3\u{200B}50g\nBread flour 500g\nSalt 10g\nStarter 100g").water == 350)
+    }
+
+    @Test("손으로 순서를 바꾼 배합표 — 르방·소금 행 뒤의 밀가루 행")
+    func ficheSaltBeforeFlours() {
+        for text in [
+            "〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (18.2%)\n소금  20.0 g  (1.8%)\nT65  900.0 g  (81.8%)\n통밀  100.0 g  (9.1%)\n물 (본반죽)  620.0 g\n호두  80.0 g  (7.3%)",
+            "〔Country loaf〕 fiche technique\n\nLiquid levain 100%  200.0 g  (18.2%)\nSalt  20.0 g  (1.8%)\nT65  900.0 g  (81.8%)\nWhole wheat  100.0 g  (9.1%)\nMixing water  620.0 g\nWalnuts  80.0 g  (7.3%)",
+        ] {
+            let r = RecipeTextParser.parse(RecipeTextParser.cleanForParsing(text))
+            #expect(r.input.flours.map(\.grams) == [900, 100], "\(text)")
+            #expect([r.input.water, r.input.salt, r.input.levain.grams] == [620, 20, 200], "\(text)")
+            #expect(r.input.extras.map(\.grams) == [80], "\(text)")
+        }
+        let r = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (20.0%)\n물 (본반죽)  650.0 g\n소금  20.0 g  (2.0%)\nT65  1000.0 g  (100.0%)\n호두  80.0 g  (8.0%)\n합계  1950.0 g"
+            ))
+        #expect(r.input.flours.map(\.name) == ["T65"])
+        #expect(r.input.flours.map(\.grams) == [1000])
+        #expect(r.input.extras.map(\.name) == ["호두"])
+        #expect(r.input.extras.map(\.grams) == [80])
+    }
+    @Test("마지막 점검 — 밀가루 하나뿐인 분량 줄·양이 앞선 실온 재료·큰 둘째 먹이·이름 모를 종·액체가 먼저인 배합표")
+    func finalChecks() {
+        let rolls = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing("Makes 12 rolls: 500g flour, 300g milk, 60g butter, 7g yeast"))
+        #expect(rolls.input.flours.map(\.grams) == [500])
+        #expect(rolls.input.liquids.map(\.grams) == [300])
+        #expect(rolls.input.yeast.grams == 7)
+        #expect(rolls.input.extras.map(\.name) == ["butter"])
+        #expect(rolls.input.extras.map(\.grams) == [60])
+        #expect(
+            RecipeTextParser.parse(
+                RecipeTextParser.cleanForParsing(
+                    "Makes 8 buns – 500g bread flour, 250g milk, 7g yeast, 50g sugar, 1 tsp salt")
+            ).input.flours.map(\.grams) == [500])
+        // 양이 앞서고 뒤에 실온 메모가 붙은 재료 줄
+        #expect(totals("Bread flour 450\nSalt 9\nStarter 90\n330 water, room temp").water == 330)
+        #expect(totals("Milk bread\n100 starter at room temp\nBread flour 500\nWater 100\nSalt 9").levain == 100)
+        #expect(
+            RecipeTextParser.parse(
+                RecipeTextParser.cleanForParsing("Bread flour 450\nSalt 9\nStarter 90\nWater 300\n250 milk, at room temperature")
+            ).input.liquids.map(\.grams) == [250])
+        // 작은 첫 먹이 뒤의 큰 둘째 먹이도 빌드다 (뒤 본반죽보다 가볍다)
+        #expect(
+            totals(
+                "Sourdough loaf\n\nLevain build\n10g starter\n10g whole wheat flour\n10g water\n\nNext morning\n100g bread flour\n100g water\n\nFinal dough\n900g bread flour\n650g water\n18g salt\nall of the levain"
+            ) == Totals(name: "Sourdough loaf", flour: 900, water: 650, salt: 18, levain: 230, hydration: 1))
+        #expect(
+            totals(
+                "캉파뉴\n\n르방 만들기\n스타터 10g\n통밀가루 10g\n물 10g\n\n다음날 아침\n강력분 100g\n물 100g\n\n본반죽\n강력분 900g\n물 650g\n소금 18g\n르방 전량"
+            ) == Totals(name: "캉파뉴", flour: 900, water: 650, salt: 18, levain: 230, hydration: 1))
+        // "Dough day" 아래 르방으로 시작하는 큰 묶음은 본반죽이다 (소금은 뒤 묶음에)
+        #expect(
+            totals(
+                "Levain build\n20g starter\n100g flour\n100g water\n\nDough day\n220g levain\n900g bread flour\n100g whole wheat flour\n700g water\n\nAdd later\n20g salt\n50g water"
+            ) == Totals(name: nil, flour: 1000, water: 750, salt: 20, levain: 220, hydration: 1))
+        // 르방 낱말이 아닌 종(chef, 종) 뒤 단계의 넘겨받은 르방
+        #expect(
+            totals(
+                "Levain\nchef 20 g\nfarine T65 50 g\neau 50 g\n\nDeuxième rafraîchi\nlevain 120 g\nfarine T80 100 g\neau 100 g\n\nPâte\nfarine T65 900 g\neau 650 g\nsel 18 g"
+            ).levain == 320)
+        #expect(
+            totals("르방 만들기\n종 20g\n강력분 50g\n물 50g\n\n2차 리프레시\n르방 120g\n강력분 100g\n물 100g\n\n본반죽\n강력분 900g\n물 650g\n소금 18g")
+                .levain == 320)
+        // 손으로 섞은 배합표에서 밀가루보다 먼저 온 액체·이스트 행
+        let fiche = RecipeTextParser.parse(
+            RecipeTextParser.cleanForParsing(
+                "〔캉파뉴〕 fiche technique\n\n르방 (리퀴드 liquide 100%)  200.0 g  (18.2%)\n  ↳ 속 밀가루  100.0 g  (PFF 9.1%)\n소금  20.0 g  (1.8%)\n우유  100.0 g  (9.1%) · 수분 88.0%\n물 (본반죽)  600.0 g\nT65  800.0 g  (72.7%)\nManitoba  200.0 g  (18.2%)\n이스트 (인스턴트 드라이)  2.0 g  (0.2%)\n호두  80.0 g  (7.3%)"
+            ))
+        #expect(fiche.input.liquids.map(\.name) == ["우유"])
+        #expect(fiche.input.liquids.map(\.grams) == [100])
+        #expect(fiche.input.yeast.grams == 2)
+        #expect(fiche.input.flours.contains { $0.name == "T65" && $0.grams == 800 })
     }
 }
