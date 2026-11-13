@@ -1,7 +1,7 @@
 import type { DoughInput, DoughStats } from '../../lib/dough';
 import type { Precision } from '../../lib/format';
 import { uiLevainPct, uiPct } from '../../lib/format';
-import { L } from '../../lib/i18n';
+import { L, flourNameValue } from '../../lib/i18n';
 import type { PctBasis } from '../../types';
 import { GramRows } from './GramRows';
 import { LevainControl } from './LevainControl';
@@ -43,6 +43,7 @@ export function IngredientForm({ input, onChange, stats, precision, basis }: Pro
           addLabel={L('밀가루 추가')}
           namePlaceholder={L('밀가루')}
           nameExample={L('예: T65')}
+          nameValue={flourNameValue}
           pcts={flourPcts}
           minRows={1}
         />

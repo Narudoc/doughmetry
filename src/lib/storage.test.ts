@@ -10,6 +10,7 @@ import {
   mergeImported,
   persistRecipes,
   reloadRecipes,
+  resolveBrowserStore,
   saveJson,
   updateRecipes,
   validateRecipe,
@@ -356,6 +357,18 @@ describe('저장소 쓰기 실패 (저장 공간 초과·저장소 없음)', () 
     const b = updateRecipes((cur) => [...cur, recipe('b')], a, null);
     expect(b.persisted).toBe(false);
     expect(b.recipes.map((r) => r.id)).toEqual(['a', 'b']);
+  });
+
+  it('localStorage를 읽기만 해도 던지는 브라우저(사이트 데이터 차단)에서는 저장소 없음으로 본다', () => {
+    const blocked = {
+      get localStorage(): KeyValueStore {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    };
+    expect(resolveBrowserStore(blocked)).toBeNull();
+    expect(resolveBrowserStore({})).toBeNull();
+    const store = memoryStore();
+    expect(resolveBrowserStore({ localStorage: store })).toBe(store);
   });
 });
 

@@ -18,6 +18,8 @@ interface Props {
   namePlaceholder: string;
   /** 이름 칸에 보이는 예시 — 없으면 namePlaceholder */
   nameExample?: string;
+  /** 저장된 이름 → 이름 칸·화면 읽기 이름에 보이는 값 (목표 역산의 "밀가루"를 현재 언어로) — 없으면 그대로 */
+  nameValue?: (name: string) => string;
   /** 각 행의 총 밀가루 대비 % (id → pct) */
   pcts?: Map<string, number>;
   minRows?: number;
@@ -29,11 +31,13 @@ export function GramRows({
   addLabel,
   namePlaceholder,
   nameExample,
+  nameValue,
   pcts,
   minRows = 0,
 }: Props) {
   const update = (id: string, patch: Partial<Row>) =>
     onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const shown = (row: Row) => (nameValue ? nameValue(row.name) : row.name);
 
   return (
     <div className="space-y-2">
@@ -42,7 +46,7 @@ export function GramRows({
         <div key={row.id} className="flex flex-wrap items-center gap-2">
           <TextField
             className="min-w-[7rem] flex-1 basis-28"
-            value={row.name}
+            value={shown(row)}
             onChange={(name) => update(row.id, { name })}
             placeholder={nameExample ?? namePlaceholder}
             ariaLabel={LF('%@ 이름', namePlaceholder)}
@@ -53,7 +57,7 @@ export function GramRows({
               value={row.grams}
               onChange={(grams) => update(row.id, { grams })}
               unit="g"
-              ariaLabel={LF('%@ 무게', row.name || namePlaceholder)}
+              ariaLabel={LF('%@ 무게', shown(row) || namePlaceholder)}
             />
             {pcts && (
               <span className="w-14 shrink-0 text-right text-xs tabular-nums text-ink/70">
@@ -63,7 +67,7 @@ export function GramRows({
             <Button
               small
               variant="ghost"
-              aria-label={LF('%@ 행 삭제', row.name || namePlaceholder)}
+              aria-label={LF('%@ 행 삭제', shown(row) || namePlaceholder)}
               disabled={rows.length <= minRows}
               onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
               className="shrink-0"

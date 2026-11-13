@@ -73,6 +73,12 @@ export function RecipesPage({
     () => [...new Set(api.recipes.flatMap((r) => r.tags ?? []))].sort(),
     [api.recipes],
   );
+  // 고른 태그가 목록에서 사라지면(그 태그의 마지막 레시피 삭제·덮어쓰기·가져오기) 필터를 푼다 — 칩 줄이 없어져
+  // 끌 방법이 없는 채로 남은 레시피가 전부 숨지 않게. 그리는 값(shownTag)부터 풀어 빈 목록이 깜박이지 않는다
+  const shownTag = activeTag !== null && allTags.includes(activeTag) ? activeTag : null;
+  useEffect(() => {
+    if (activeTag !== shownTag) setActiveTag(shownTag);
+  }, [activeTag, shownTag]);
 
   const nudge = useMemo(
     () => backupNudge(api.recipes, settings.lastExportAt, new Date()),
@@ -104,13 +110,13 @@ export function RecipesPage({
     const q = query.trim().toLowerCase();
     return api.recipes
       .filter((r) => {
-        if (activeTag && !(r.tags ?? []).includes(activeTag)) return false;
+        if (shownTag && !(r.tags ?? []).includes(shownTag)) return false;
         if (!q) return true;
         const haystack = [r.name, r.note ?? '', ...(r.tags ?? [])].join(' ').toLowerCase();
         return haystack.includes(q);
       })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [api.recipes, query, activeTag]);
+  }, [api.recipes, query, shownTag]);
 
   const handleImportFile = async (file: File) => {
     let text: string;
@@ -317,13 +323,13 @@ export function RecipesPage({
 
       {allTags.length > 0 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={L('태그 필터')}>
-          <TagChip label={L('전체')} active={activeTag === null} onClick={() => setActiveTag(null)} />
+          <TagChip label={L('전체')} active={shownTag === null} onClick={() => setActiveTag(null)} />
           {allTags.map((t) => (
             <TagChip
               key={t}
               label={t}
-              active={activeTag === t}
-              onClick={() => setActiveTag(activeTag === t ? null : t)}
+              active={shownTag === t}
+              onClick={() => setActiveTag(shownTag === t ? null : t)}
             />
           ))}
         </div>

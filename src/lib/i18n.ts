@@ -89,10 +89,17 @@ export function LN(ko: string, count: number): string {
   return one !== undefined ? format(one, [count]) : LF(ko, count);
 }
 
-/** 밀가루 행 이름 — 빈 이름은 '밀가루 N'. 목표 역산이 붙이는 이름 "밀가루"(저장본·JSON 포함)는 현재 언어로 보인다 (iOS flourLabel) */
+/**
+ * 밀가루 이름 칸에 보이는 값 — 목표 역산이 붙이는 이름 "밀가루"(저장본·JSON 포함)는 현재 언어로 보인다.
+ * 저장값은 사용자가 고칠 때만 바뀐다 (iOS IngredientFormView.flourNameBinding)
+ */
+export function flourNameValue(name: string): string {
+  return name === '밀가루' ? L('밀가루') : name; // l10n-raw: 데이터 값과의 비교
+}
+
+/** 밀가루 행 이름 — 빈 이름은 '밀가루 N'. 목표 역산의 "밀가루"는 현재 언어로 (iOS flourLabel) */
 export function flourLabel(flour: { name: string }, index: number): string {
-  if (flour.name === '밀가루') return L('밀가루'); // l10n-raw: 데이터 값과의 비교
-  return flour.name || LF('밀가루 %d', index + 1);
+  return flourNameValue(flour.name) || LF('밀가루 %d', index + 1);
 }
 
 /** 라벨을 되풀이하는 프랑스어 원어는 뺀다 — 영어 "Bassinage" + bassinage, "Levain" + levain (iOS BilingualLabel과 같다) */

@@ -12,7 +12,7 @@ import {
 import { ficheText } from '../../lib/fiche';
 import type { Precision } from '../../lib/format';
 import { fmtGrams, fmtPct } from '../../lib/format';
-import { L, LF, flourLabel } from '../../lib/i18n';
+import { L, LF, flourLabel, flourNameValue } from '../../lib/i18n';
 import { newId } from '../../lib/id';
 import { canShareText, shareOrCopy } from '../../lib/share';
 import type { ConverterDough } from '../../state';
@@ -442,7 +442,7 @@ function ErrorPanel({
     const flour = input.flours.find((f) => f.id === error.flourId);
     message = LF(
       "'%@'에서 %@ g을 빼야 하지만 %@ g뿐입니다. 비례 배분을 사용하거나 다른 밀가루를 선택하세요.",
-      flour?.name || L('선택한 밀가루'),
+      (flour && flourNameValue(flour.name)) || L('선택한 밀가루'),
       fmtGrams(error.needed, precision),
       fmtGrams(error.available, precision),
     );

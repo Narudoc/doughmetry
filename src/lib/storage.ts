@@ -15,8 +15,22 @@ export interface KeyValueStore {
   removeItem(key: string): void;
 }
 
-const browserStore: KeyValueStore | null =
-  typeof localStorage === 'undefined' ? null : localStorage;
+/**
+ * 브라우저 저장소 — 없으면 null. 사이트 데이터를 막아 둔 브라우저(Safari '모든 쿠키 차단', Chrome의 사이트 데이터
+ * 차단)는 localStorage를 읽는 것만으로 SecurityError를 던지므로(`typeof`로도 못 막는다) 접근 자체를 감싼다 —
+ * 여기서 던지면 모듈 평가가 멈춰 앱 전체가 빈 화면이 된다
+ */
+export function resolveBrowserStore(
+  scope: { localStorage?: KeyValueStore } = globalThis,
+): KeyValueStore | null {
+  try {
+    return scope.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const browserStore: KeyValueStore | null = resolveBrowserStore();
 
 export function loadJson<T>(key: string, store: KeyValueStore | null = browserStore): T | null {
   if (!store) return null;

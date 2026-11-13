@@ -6,6 +6,7 @@ import {
   LN,
   detectLang,
   flourLabel,
+  flourNameValue,
   frGloss,
   langFromTag,
   setCurrentLang,
@@ -77,6 +78,16 @@ describe('라벨 도우미', () => {
     expect(flourLabel({ name: 'T65' }, 0)).toBe('T65');
     expect(flourLabel({ name: '' }, 1)).toBe('Flour 2');
     expect(flourLabel({ name: '밀가루' }, 0)).toBe('Flour');
+  });
+
+  it('flourNameValue — 이름 칸에는 목표 역산의 "밀가루"만 지금 언어로, 빈 이름은 빈 채로', () => {
+    expect(flourNameValue('밀가루')).toBe('밀가루');
+    expect(flourNameValue('')).toBe('');
+    setCurrentLang('en');
+    expect(flourNameValue('밀가루')).toBe('Flour');
+    expect(flourNameValue('T65')).toBe('T65');
+    expect(flourNameValue('')).toBe('');
+    expect(flourNameValue('밀가루 2')).toBe('밀가루 2');
   });
 
   it('frGloss — 라벨을 되풀이하는 프랑스어 원어는 뺀다', () => {
