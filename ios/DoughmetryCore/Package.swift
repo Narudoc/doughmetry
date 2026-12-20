@@ -10,6 +10,9 @@ let package = Package(
     targets: [
         .target(name: "DoughmetryCore"),
         .executableTarget(name: "doughmetry-core-check", dependencies: ["DoughmetryCore"]),
-        .testTarget(name: "DoughmetryCoreTests", dependencies: ["DoughmetryCore"]),
+        .testTarget(
+            name: "DoughmetryCoreTests", dependencies: ["DoughmetryCore"],
+            // 웹과 함께 읽는 파서 고정 결과 (Fixtures/parser-cases.json — `npm run parser:fixture`가 만든다)
+            resources: [.copy("Fixtures")]),
     ]
 )

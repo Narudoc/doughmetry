@@ -57,15 +57,6 @@ final class DoughmetryUITests: XCTestCase {
         return field
     }
 
-    /// 숫자 칸은 포커스를 얻으면 값 전체가 선택된다 (SelectAllOnFocus) — 지우고 치는 것과 같지만
-    /// 선택이 늦게 걸리는 경우를 위해 남은 글자도 지운다
-    @MainActor
-    private func replace(_ field: XCUIElement, with text: String) {
-        field.tap()
-        let current = field.value as? String ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 1) + text)
-    }
-
     /// 시트 안 요소는 올라오는 애니메이션이 시작될 때부터 보이는데, 시트 전환은 탭 전의 '앱이 한가해질 때까지
     /// 기다림'에 잡히지 않는다 — 전환 중의 탭은 앱에 전달되지 않고 버려진다 (iOS 27에서 확인). Apple Intelligence
     /// 초안처럼 결과가 늦게 오면 존재 확인 직후가 전환 한가운데일 수 있어, 시트 안을 누르기 전에 전환이 끝나기를 기다린다
@@ -123,7 +114,7 @@ final class DoughmetryUITests: XCTestCase {
         for (identifier, text) in [("ingredient.flourGrams", "1000"), ("ingredient.water", "750")] {
             let field = numberField(app, identifier)
             revealAboveResultBar(app, field)
-            replace(field, with: text)
+            field.replaceText(with: text)
         }
         // (750 + 100) / (1000 + 100) = 77.3%
         let updated = NSPredicate(format: "label CONTAINS %@", "77.3%")
@@ -167,7 +158,7 @@ final class DoughmetryUITests: XCTestCase {
         let name = app.textFields["calc.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
         for recipeName in ["Alpha Loaf", "Beta Loaf"] {
-            replace(name, with: recipeName)
+            name.replaceText(with: recipeName)
             element(app, "calc.save").tap()
             let confirm = element(app, "saveRecipe.confirm")
             XCTAssertTrue(waitForSheetToSettle(confirm, timeout: 5))
@@ -175,7 +166,7 @@ final class DoughmetryUITests: XCTestCase {
             XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
         }
         // 저장하지 않은 입력이 남게 — 고르면 확인을 거친다
-        replace(name, with: "Draft")
+        name.replaceText(with: "Draft")
 
         element(app, "calc.loadRecipe").tap()
         let search = app.searchFields.firstMatch

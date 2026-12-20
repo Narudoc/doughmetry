@@ -7,6 +7,7 @@
 - `DoughmetryCore/` — 순수 계산 코어 (SwiftPM 패키지, 플랫폼 무관)
   - `Sources/DoughmetryCore/Dough.swift` — src/lib/dough.ts 이식. **UI에서 직접 수식 계산 금지, 반드시 이 모듈을 거칠 것.**
   - `Sources/DoughmetryCore/Codec.swift` — 레시피 JSON 검증·가져오기·내보내기 (웹 스키마 v2 호환, v1 자동 마이그레이션)
+  - `Sources/DoughmetryCore/RecipeTextParser.swift` — src/lib/recipeParser.ts 이식 (레시피 텍스트 → 배합). 웹과 글자 하나까지 같은 결과를 내야 한다 — 문자열을 웹(JS)의 뜻으로 다루고(정규식은 [RegexCache.swift](DoughmetryCore/Sources/DoughmetryCore/RegexCache.swift)의 ICU 도우미, 자리는 UTF-16, 낱말 찾기는 바이트 비교), `Tests/DoughmetryCoreTests/Fixtures/parser-cases.json`(웹 `npm run parser:fixture`가 고정하는 글 → 결과, 웹 테스트와 함께 읽는다)을 `RecipeTextParserFixtureTests`가 견준다. 정규식을 건너뛰는 빠른 길(`quick`·`mayContain`·`RegexCache.digitFirst`)을 더하거나 고치면 검증 빌드로 확인: `swift test -Xswiftc -DPARSER_CHECKS`
   - `Tests/DoughmetryCoreTests/` — 웹 스펙 케이스 1~5 전체 이식 (Swift Testing, Xcode 필요)
   - `Sources/doughmetry-core-check/` — Xcode 없이 도는 스모크 체크: `swift run doughmetry-core-check`
 - `Doughmetry/` — SwiftUI 앱 (iOS 17+, iPhone은 세로 고정 / iPad는 네 방향·Split View, 창은 하나 — [Doughmetry-Info.plist](Doughmetry-Info.plist)의 `UIApplicationSupportsMultipleScenes` false). 최소 iOS 17.0은 iOS 17.5·18.2·27 시뮬레이터(iPhone·iPad) 점검 뒤 그대로 두기로 했다(2026-10) — 옛 OS에서만 나는 증상은 `#unavailable(iOS 26)`/`#available` 가지로 고치고 iOS 26+ 동작은 바꾸지 않는다. 하드웨어 키보드: ⌘1–4 탭 · ⌘F 레시피 검색([DoughmetryApp.swift](Doughmetry/DoughmetryApp.swift) — 26 미만은 메뉴 명령이 받지 못해 뷰 단축키로도 단다), ⌘N·⌘S는 계산기 탭, ⌘S는 변환 탭에서도

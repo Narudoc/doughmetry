@@ -53,9 +53,7 @@ final class ConverterSaveUITests: XCTestCase {
         XCTAssertTrue(element(app, "calc.save").waitForExistence(timeout: 10))
         let pieces = app.textFields["calc.pieces"].firstMatch
         reveal(app, pieces)
-        pieces.tap()
-        let current = pieces.value as? String ?? ""
-        pieces.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 1) + "2")
+        pieces.replaceText(with: "2")
         element(app, "calc.save").tap()
         let tags = app.textFields["saveRecipe.tags"].firstMatch
         XCTAssertTrue(waitForSheetToSettle(tags, timeout: 5))

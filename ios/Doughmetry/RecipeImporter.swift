@@ -29,7 +29,8 @@ struct ImportedRecipe: Identifiable, Sendable {
     let id = UUID()
     var name: String
     var input: DoughInput
-    /// 공정(만드는 법) 원문 — 노트로 저장한다. 모델에 묻지 않고 규칙 파서가 잘라 낸 원문만 쓴다 (지어낸 공정 방지)
+    /// 반죽 밖 구성요소(토핑·필링·데치는 물)의 줄과 공정(만드는 법) 원문 — 노트로 저장한다.
+    /// 모델에 묻지 않고 규칙 파서가 잘라 낸 원문만 쓴다 (지어낸 공정 방지)
     var note: String
     /// 분량 표기("2개 분량")에서 읽은 분할 개수
     var pieces: Double?
@@ -169,7 +170,11 @@ enum RecipeImporter {
         }
         var aiRejected = false
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), modelAvailable {
+        // 앱이 쓴 배합표(〔이름〕 fiche technique)는 규칙 파서가 행을 자리로 그대로 읽는다 — 규칙 결과가 곧 원본이라
+        // 모델에 묻지 않는다 (모델은 더 나빠지게만 할 수 있다). 밀가루 대비 %로 양을 정한 글(%만 적은 배합, 물 줄 없이 밝힌
+        // 수분율)도 묻지 않는다 — 모델은 모든 양을 g로 읽어 초안이 늘 규칙 결과와 어긋나 버려진다.
+        // 두 경우 모두 확인 화면에는 규칙 기반 분석으로 보인다 (AI 결과를 버렸다는 경고 없이)
+        if #available(iOS 26.0, *), modelAvailable, !parsed.isAppFiche, !parsed.amountsFromPercent {
             await onStage(.analyzing)
             do {
                 if let result = try await analyze(text, rules: parsed, session: session) {
@@ -287,7 +292,7 @@ enum RecipeImporter {
                 사워도우 빵 레시피 텍스트에서 재료를 추출한다. 규칙:
                 - 각 재료의 무게는 그 재료 이름 옆에 적힌 숫자다. 다른 재료의 숫자를 가져오지 않는다.
                 - 한 재료는 한 곳에만 넣는다.
-                - 르방·스타터와 풀리시·비가 같은 발효종은 flours가 아니라 levain에 넣는다.
+                - 르방·스타터와 풀리시·비가·중종·스펀지 같은 발효종은 flours가 아니라 levain에 넣는다. 발효종에 든 이스트는 yeastGrams에 더한다.
                 - liquids에는 우유·계란처럼 물이 아닌 액체만 넣는다. 없으면 빈 목록.
                 - 르방 리퀴드(levain liquide)는 수분율 100%, 르방 뒤흐(levain dur)는 50%.
                 - 바시나주(bassinage)는 본반죽 물(waterGrams)과 구분한다.
@@ -349,7 +354,13 @@ enum RecipeImporter {
         #else
         let options = GenerationOptions(sampling: .greedy)
         #endif
-        let draft = try await session.respond(to: text, generating: AIDraft.self, options: options).content
+        // 규칙 파서가 반죽 밖 구성요소로 뺀 줄은 모델에 보이지 않는다 — 토핑·필링·글레이즈·데치는 물·소금물(brine·salamoia·saumure)
+        // 섹션, 제 액체를 가진 재료 낱말 묶음("시럽 / 설탕 50g / 물 50g"), "Rice flour for dusting" 같은 쓰임 줄, 얹거나 바르는 단계("Top
+        // with 30g oats", "Brush with 20g water"). 모델이 그 재료까지 세면 교차 검증이 어긋나 늘 규칙 결과로 돌아간다. 그 줄은
+        // 노트(rules.methodNote)에 남는다. 도구 줄("Matériel : cocotte 24 cm, banneton 750 g")도 iOS에서만 일부러 뺀다 — 틀·바구니의
+        // 크기·무게를 모델이 재료로 읽지 않게 (이 줄은 노트에도 없다)
+        let prompt = RecipeTextParser.modelInput(text, excluding: rules)
+        let draft = try await session.respond(to: prompt, generating: AIDraft.self, options: options).content
 
         // 30~150% 밖은 베이커스 %("르방 100g (20%)")를 수분율로 읽은 값 — 규칙 파서와 같이 기본값으로
         let aiPct = draft.levain.hydrationPct

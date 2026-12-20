@@ -133,6 +133,7 @@ interface TextFieldProps {
   autoFocus?: boolean;
   /** 칸 아래 보조 설명(저장 상태 등)의 id */
   describedBy?: string;
+  onBlur?: () => void;
 }
 
 export function TextField({
@@ -144,6 +145,7 @@ export function TextField({
   ariaLabel,
   autoFocus = false,
   describedBy,
+  onBlur,
 }: TextFieldProps) {
   const input = (
     <input
@@ -154,6 +156,7 @@ export function TextField({
       aria-describedby={describedBy}
       autoFocus={autoFocus}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
       className={inputBase}
     />
   );

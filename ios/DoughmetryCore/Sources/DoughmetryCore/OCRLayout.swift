@@ -61,7 +61,7 @@ public enum OCRLayout {
         let isMethodColumn = rows.joined().contains { p in
             p.box.minX >= cut
                 && (p.text.range(of: #"^\s*[0-9]{1,2}[.)]\s"#, options: .regularExpression) != nil
-                    || RecipeTextParser.isMethodHeader(p.text))
+                    || RecipeTextParser.isProcedureHeader(p.text))
         }
         let isNotesColumn = !isMethodColumn && rows.contains { row in
             guard let firstRight = row.first(where: { $0.box.minX >= cut }) else { return false }

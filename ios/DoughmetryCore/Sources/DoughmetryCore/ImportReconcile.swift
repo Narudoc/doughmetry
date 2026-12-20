@@ -49,7 +49,7 @@ public func reconcileAIDraft(
         input.levain.hydration = 1.0
         input.levain.type = .liquide
     }
-    // 우유·계란은 모델이 추정한 수분율 대신 프리셋을 쓴다
+    // 우유·계란은 모델이 추정한 수분율 대신 프리셋을 쓴다 — 규칙 파서가 우유·계란으로 읽는 이름만 (분유·밀크 초콜릿은 아니다)
     for i in input.liquids.indices {
         if let preset = RecipeTextParser.liquidPreset(forName: input.liquids[i].name) {
             input.liquids[i].waterRatio = preset.waterRatio

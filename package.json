@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "parser:fixture": "vite-node scripts/parser-fixture.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.1.0",

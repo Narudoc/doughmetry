@@ -32,13 +32,6 @@ final class CalculatorLinkUITests: XCTestCase {
         (inBar.exists ? inBar : app.buttons[label].firstMatch).tap()
     }
 
-    @MainActor
-    private func replace(_ field: XCUIElement, with text: String) {
-        field.tap()
-        let current = field.value as? String ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 1) + text)
-    }
-
     /// 폼은 화면에 들어온 행만 접근성 요소로 만든다 — 대상이 보이고 결과 바 위로 올라올 때까지 민다
     @MainActor
     private func reveal(_ app: XCUIApplication, _ target: XCUIElement) {
@@ -87,7 +80,7 @@ final class CalculatorLinkUITests: XCTestCase {
         XCTAssertEqual(status.label, "예시 배합")
 
         let name = app.textFields["calc.name"].firstMatch
-        replace(name, with: "Alpha")
+        name.replaceText(with: "Alpha")
         waitForLabel(status, "새 배합 · 저장 안 됨")
 
         // 이어진 레시피가 없으면 저장 버튼 하나 — 덮어쓰기는 없다
@@ -99,7 +92,7 @@ final class CalculatorLinkUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
         waitForLabel(status, "저장된 레시피 · 변경 없음")
 
-        replace(name, with: "Alpha 2")
+        name.replaceText(with: "Alpha 2")
         waitForLabel(status, "수정됨 — 저장 안 됨")
 
         // 이어진 레시피를 고쳤으면 두 버튼 — 덮어쓰기는 이름도 바뀐다고 밝힌다
@@ -138,7 +131,7 @@ final class CalculatorLinkUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
         waitForLabel(status, "저장된 레시피 · 변경 없음")
 
-        replace(app.textFields["calc.name"].firstMatch, with: "Beta")
+        app.textFields["calc.name"].firstMatch.replaceText(with: "Beta")
         waitForLabel(status, "새 배합 · 저장 안 됨")
     }
 
@@ -177,7 +170,7 @@ final class CalculatorLinkUITests: XCTestCase {
         let app = launch()
         let status = element(app, "calc.status")
         XCTAssertTrue(status.waitForExistence(timeout: 10))
-        replace(app.textFields["calc.name"].firstMatch, with: "Gamma")
+        app.textFields["calc.name"].firstMatch.replaceText(with: "Gamma")
         waitForLabel(status, "새 배합 · 저장 안 됨")
 
         openTab(app, "변환")
@@ -233,7 +226,7 @@ final class CalculatorLinkUITests: XCTestCase {
         waitForLabel(status, "저장된 레시피 · 변경 없음")
 
         // 저장하지 않은 입력이 있으면 바꾸기 전에 묻는다
-        replace(name, with: "Draft")
+        name.replaceText(with: "Draft")
         waitForLabel(status, "수정됨 — 저장 안 됨")
         openTab(app, "변환")
         XCTAssertTrue(more.waitForExistence(timeout: 5))

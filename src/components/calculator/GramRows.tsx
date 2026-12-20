@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fmtPct } from '../../lib/format';
 import { LF } from '../../lib/i18n';
 import { newId } from '../../lib/id';
@@ -38,6 +39,10 @@ export function GramRows({
   const update = (id: string, patch: Partial<Row>) =>
     onChange(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const shown = (row: Row) => (nameValue ? nameValue(row.name) : row.name);
+  // 이름 칸에 지금 치고 있는 글은 옮기지 않고 그대로 보인다 — 영어 화면에서 "밀가루 강력"을 치는 도중 "밀가루"가
+  // "Flour"로 바뀌어 "Flour 강력"이 저장되지 않게. 칸을 떠나면 다시 nameValue로 보인다
+  const [typing, setTyping] = useState<{ id: string; name: string } | null>(null);
+  const fieldValue = (row: Row) => (typing?.id === row.id && typing.name === row.name ? row.name : shown(row));
 
   return (
     <div className="space-y-2">
@@ -46,8 +51,12 @@ export function GramRows({
         <div key={row.id} className="flex flex-wrap items-center gap-2">
           <TextField
             className="min-w-[7rem] flex-1 basis-28"
-            value={shown(row)}
-            onChange={(name) => update(row.id, { name })}
+            value={fieldValue(row)}
+            onChange={(name) => {
+              setTyping({ id: row.id, name });
+              update(row.id, { name });
+            }}
+            onBlur={() => setTyping(null)}
             placeholder={nameExample ?? namePlaceholder}
             ariaLabel={LF('%@ 이름', namePlaceholder)}
           />
