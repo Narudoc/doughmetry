@@ -1,0 +1,3 @@
+// 서명 팀 번호는 저장소에 두지 않는다 — git에서 뺀 ios/Signing.local.xcconfig에 DEVELOPMENT_TEAM = (팀 번호) 한 줄로 적는다.
+// 그 파일이 없어도 시뮬레이터 빌드와 CI는 된다.
+#include? "Signing.local.xcconfig"

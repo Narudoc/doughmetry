@@ -1,6 +1,6 @@
 # 개인정보 처리방침 / Privacy Policy — 도우메트리 (Doughmetry) · 사워도우 계산기 iOS 앱 및 웹 버전
 
-최종 갱신 / Last updated: 2026-10-19
+최종 갱신 / Last updated: 2026-12-25
 
 ## 한국어
 

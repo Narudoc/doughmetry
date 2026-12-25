@@ -9,3 +9,4 @@ ios/DoughmetryCore/.build/
 ios/**/xcuserdata/
 ios/**/*.xcworkspace/xcuserdata/
 ios/build/
+ios/Signing.local.xcconfig

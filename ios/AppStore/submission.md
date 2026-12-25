@@ -4,11 +4,13 @@
 
 이 문서는 저장소·배포 상태(커밋했는지, 푸시했는지, Pages가 무엇을 내려주는지)를 적어 두지 않는다 — 금방 낡기 때문이다. 그런 상태는 0장 도입부와 3-2의 확인 명령으로 그때그때 본다. 서명·프로비저닝·iCloud 컨테이너 사실은 2026-09-11에 확인한 것이고 본문에 날짜를 붙여 두었다(고정값 표·0-12·1-4·8장·부록 B). 2장의 2026-09-10과 5장 6번의 2026-09-11은 각각 ASC 레코드를 만든 날짜와 번들 ID를 바꾼 날짜다.
 
-이 문서는 키보드 앞에 앉아 **위에서 아래로 그대로 따라 하면 끝나도록** 썼다. Xcode는 영어 UI만 있고, App Store Connect(이하 ASC)는 계정 언어에 따라 한국어/영어로 나오므로 모든 버튼·필드는 `한국어 라벨 (English label)` 형식으로 적었다. 직접 타이핑해야 하는 값은 `코드 스팬`으로 표시했다. 본인만 정할 수 있는 값(전화번호, 공개 문의 이메일, EU DSA 트레이더 여부)은 고정값 표와 1-5에 모아 두었다.
+이 문서는 키보드 앞에 앉아 **위에서 아래로 그대로 따라 하면 끝나도록** 썼다. Xcode는 영어 UI만 있고, App Store Connect(이하 ASC)는 계정 언어에 따라 한국어/영어로 나오므로 모든 버튼·필드는 `한국어 라벨 (English label)` 형식으로 적었다. 직접 타이핑해야 하는 값은 `코드 스팬`으로 표시했다. 본인만 정할 수 있는 값(전화번호, EU DSA 트레이더 여부)은 고정값 표와 1-5에 모아 두었다.
 
 ---
 
 ## 이 앱의 고정값 (복사용)
+
+실명·Apple 계정 메일·팀 번호는 저장소에 적지 않는다(2026-12-25). `<개발자 이름>`·`<이름>`·`<성>`·`<Apple 계정 메일>`·`XXXXXXXXXX` 자리에는 본인 값을 넣는다 — 팀 번호는 이 Mac의 `ios/Signing.local.xcconfig`(git 제외, [ios/README.md](../README.md) 빌드)에 있다.
 
 | 항목 | 값 |
 |---|---|
@@ -30,7 +32,7 @@
 | 개인정보 처리방침 URL | `https://narudoc.github.io/doughmetry/privacy.html` (저장소의 `public/privacy.html` — 3장) |
 | 지원 URL | `https://narudoc.github.io/doughmetry/support.html` (저장소의 `public/support.html`, 한/영). 대안 `https://github.com/Narudoc/doughmetry/issues` |
 | 마케팅 URL (선택) | 한국어 `https://narudoc.github.io/doughmetry/` (한국어 웹 계산기) / 영어 세 현지화는 `https://narudoc.github.io/doughmetry/support.html`(한/영) 또는 비움 — 웹 계산기는 한국어 화면뿐이다 |
-| 공개 문의 이메일 (privacy.html · support.html · 지원 연락처) | 실제로 확인하는 주소 **하나**로 통일. 기본값은 `<Apple 계정 메일>`. 다른 주소(예: `<Apple 계정 메일>`)로 하려면 `cd /Users/narudoc/Claude/Doughmetry && grep -rln '<Apple 계정 메일>' public ios/AppStore/privacy-policy.md ios/Doughmetry` 로 쓰는 곳을 확인한 뒤 그 파일들만 `sed -i '' 's/<Apple 계정 메일>/새주소/g' <파일들>`로 바꾼다. `submission.md`는 `sed`에 넣지 말 것 — 고정값 표·1장·4~6장의 `<Apple 계정 메일>`은 Apple 계정이라 바뀌면 안 된다. |
+| 공개 문의처 (privacy.html · support.html) | `https://github.com/Narudoc/doughmetry/issues` — 메일 주소는 싣지 않는다(2026-12-25). 바꾸려면 `public/privacy.html`·`public/support.html`·`ios/AppStore/privacy-policy.md`를 함께 고친다. |
 | 심사 연락처 (App Review Information) | 이름(First) `<이름>` / 성(Last) `<성>` / 전화 `+82 10-____-____` ← **지금 채워 둘 것.** 국제 형식 필수 — `+`와 국가번호 없이 숫자만 넣으면 저장 거부. 이메일은 위 Apple 계정. |
 | 저작권 (Copyright) | `2026 <개발자 이름>` — ASC는 권리 보유자 이름을 요구하므로 개발 팀 이름과 맞춘다. 필명도 쓰려면 `2026 <개발자 이름> (Narudoc)`. © 기호는 자동. |
 | 스크린샷 | iPhone 6.9형 `ios/AppStore/screenshots/{ko,en}/6.9-jpg/01-convert.jpg … 06-fiche.jpg` + 선택 `07-scale.jpg`(있으면 네 폴더 모두에 — 6-5에서 함께 올린다) (1320×2868) + iPad 13형 `ios/AppStore/screenshots/{ko,en}/13-jpg/` 같은 이름 (2064×2752). 0-13의 `capture-screenshots.sh`가 시뮬레이터에서 원본 해상도 JPEG(알파 없음)로 바로 찍는다 — 변환·업스케일 없음. 순서와 화면은 [listing.md](listing.md) 스크린샷 표 |
@@ -291,8 +293,8 @@ Apple은 2024-03-21부터 **새 앱을 제출하려면 EU DSA 트레이더 여�
 ### 3-1. 페이지 내용 확인 (파일은 이미 있다)
 
 1. `public/privacy.html`과 `ios/AppStore/privacy-policy.md`는 **같은 문구**다 — md는 Pages 배포 전 임시 개인정보 URL(3-2 7번, GitHub 렌더링)로 쓴다. 문구를 고칠 때는 두 파일을 함께 고치고 `최종 갱신 / Last updated` 날짜를 맞춘다. md 본문을 링크 한 줄로 비우지 말 것.
-2. 담겨야 할 내용(한/영 모두): 계정 없음 · 데이터는 기기에, iCloud 동기화가 켜져 있으면(**기본 켜짐**) 사용자 본인 iCloud에도 저장 — 동기화가 기본이므로 '기기 안에만'이라고 쓰지 않는다 · 동기화는 앱 안 *도구 탭 → 설정*에서 끄기 · 레시피 가져오기(사진·텍스트 인식)는 기기 안(Apple Vision · Apple Intelligence) · 분석·광고·추적 없음 · 알림은 로컬 · 내보내기·공유는 사용자가 직접 · 보관·삭제 안내 · 웹 버전 문단 · 문의 이메일(고정값 표의 공개 문의 이메일).
-3. `public/support.html`: 문의 이메일, GitHub Issues 링크, 웹 버전 링크, 개인정보 처리방침 링크. 지원 URL로 쓰므로 연락처가 반드시 보여야 한다(심사 1.5).
+2. 담겨야 할 내용(한/영 모두): 계정 없음 · 데이터는 기기에, iCloud 동기화가 켜져 있으면(**기본 켜짐**) 사용자 본인 iCloud에도 저장 — 동기화가 기본이므로 '기기 안에만'이라고 쓰지 않는다 · 동기화는 앱 안 *도구 탭 → 설정*에서 끄기 · 레시피 가져오기(사진·텍스트 인식)는 기기 안(Apple Vision · Apple Intelligence) · 분석·광고·추적 없음 · 알림은 로컬 · 내보내기·공유는 사용자가 직접 · 보관·삭제 안내 · 웹 버전 문단 · 문의처(고정값 표의 공개 문의처).
+3. `public/support.html`: 문의처(GitHub Issues) 링크, 웹 버전 링크, 개인정보 처리방침 링크. 지원 URL로 쓰므로 연락처가 반드시 보여야 한다(심사 1.5).
 
 ### 3-2. 푸시·배포·확인
 
@@ -364,7 +366,7 @@ Apple은 2024-03-21부터 **새 앱을 제출하려면 EU DSA 트레이더 여�
 
 GUI 대신 쓸 수 있다. 같은 Apple 계정이 Xcode에 로그인돼 있어야 한다(`-allowProvisioningUpdates`가 그 계정을 쓴다). 그 로그인이 만료돼 있으면 아카이브까지 끝난 뒤 업로드 단계만 `Failed to Use Accounts`로 실패한다 — 8장.
 
-1. `cd /Users/narudoc/Claude/Doughmetry/ios && ./AppStore/archive.sh` — 먼저 `preflight.sh repo`로 저장소·배포 상태를 보고(어긋나면 아카이브하지 않는다), 아카이브 뒤 업로드 전에 `preflight.sh archive`로 아카이브 내용을 본다. 빌드 번호를 `date +%Y%m%d%H%M`(예 `202609061830`)으로 넣고 `xcodebuild archive` → `-exportArchive`(`AppStore/ExportOptions.plist`: `method=app-store-connect`, `destination=upload`, `signingStyle=automatic`, `teamID=XXXXXXXXXX`, `uploadSymbols=true`, `manageAppVersionAndBuildNumber=true`)까지 실행한다. 빌드 번호를 지정하려면 `./AppStore/archive.sh 2`.
+1. `cd /Users/narudoc/Claude/Doughmetry/ios && ./AppStore/archive.sh` — 먼저 `preflight.sh repo`로 저장소·배포 상태를 보고(어긋나면 아카이브하지 않는다), 아카이브 뒤 업로드 전에 `preflight.sh archive`로 아카이브 내용을 본다. 빌드 번호를 `date +%Y%m%d%H%M`(예 `202609061830`)으로 넣고 `xcodebuild archive` → `-exportArchive`(`AppStore/ExportOptions.plist`: `method=app-store-connect`, `destination=upload`, `signingStyle=automatic`, `uploadSymbols=true`, `manageAppVersionAndBuildNumber=true`; `teamID`는 적지 않는다 — 아카이브한 팀을 그대로 쓴다)까지 실행한다. 빌드 번호를 지정하려면 `./AppStore/archive.sh 2`.
 2. 종료 코드 0이면 ASC가 패키지를 받은 것. 이후 처리 과정은 GUI와 같다.
 3. 참고: `-allowProvisioningUpdates`는 자동 서명 타깃의 프로파일·App ID·인증서를 만들고 갱신한다(Apple 문서). 다만 iCloud 컨테이너까지 만들어 주는지는 확인하지 않았으므로, 1-4처럼 Xcode GUI 서명이 한 번 해결된 상태(지금이 그 상태)에서 쓰는 것이 안전하다.
 4. .ipa만 만들어 Transporter 앱으로 올리려면(업로드가 실패했을 때 등) `AppStore/ExportOptions.plist`는 **고치지 말 것** — 작업 트리가 바뀌면 archive.sh의 `preflight.sh repo`가 멈추고, 커밋하면 이후 실행이 모두 업로드 대신 내보내기가 된다. 이미 있는 아카이브(archive.sh가 남긴 `ios/build/Doughmetry.xcarchive`)를 git 밖 사본 설정으로 내보낸다(`ios/build/`는 `.gitignore`):
@@ -400,7 +402,7 @@ GUI 대신 쓸 수 있다. 같은 Apple 계정이 Xcode에 로그인돼 있어�
 3. 그룹 클릭 → `테스터 (Testers)` 옆 `+` 또는 `테스터 초대 (Invite Testers)` → 이 앱에 접근 가능한 ASC 사용자 목록에서 본인(`<Apple 계정 메일>`) 체크 → `추가 (Add)`.
 4. **먼저 알아둘 것**: TestFlight 앱에는 별도 로그인이 없다. 아이폰 `설정 > (내 이름) > 미디어 및 구입`에 로그인된 Apple 계정을 그대로 쓴다.
    - 그 계정이 `<Apple 계정 메일>`이면 6번에서 `앱` 목록에 바로 뜬다.
-   - `<Apple 계정 메일>` 등 다른 계정이면 순서대로: (a) 3번을 끝내면 icloud 받은편지함에 "You're invited to test 도우메트리: 사워도우 계산기" 메일이 온다 — 이 메일을 **그 아이폰에서** 열어 `View in TestFlight`를 누른다(초대 링크가 기기에 로그인된 계정으로 교환되어 설치된다). (b) 그래도 안 뜨면 `사용자 및 액세스 (Users and Access)` → `사용자 (People)` → `+` → 이름/성/`<Apple 계정 메일>` → `역할 (Roles)`: `개발자 (Developer)` → `앱: 모든 앱 (All Apps)` → `초대 (Invite)` → gmail에서 초대 수락(3일 내) → 3번으로 돌아가 그 사용자를 그룹에 추가.
+   - 다른 계정이면 순서대로: (a) 3번을 끝내면 `<Apple 계정 메일>` 받은편지함에 "You're invited to test 도우메트리: 사워도우 계산기" 메일이 온다 — 이 메일을 **그 아이폰에서** 열어 `View in TestFlight`를 누른다(초대 링크가 기기에 로그인된 계정으로 교환되어 설치된다). (b) 그래도 안 뜨면 `사용자 및 액세스 (Users and Access)` → `사용자 (People)` → `+` → 이름/성/`<아이폰의 계정 메일>` → `역할 (Roles)`: `개발자 (Developer)` → `앱: 모든 앱 (All Apps)` → `초대 (Invite)` → 그 메일에서 초대 수락(3일 내) → 3번으로 돌아가 그 사용자를 그룹에 추가.
 5. 자동 배포를 켰으면 빌드가 그룹에 자동으로 들어간다. 안 들어갔으면 그룹 → `빌드 (Builds)` → `+` / `빌드 추가 (Add Builds)` → `1.0 (1)` → `다음` → `테스트 내용 (What to Test)`은 내부 그룹에선 선택 → `추가`.
 6. 아이폰(iOS 17 이상): App Store에서 `TestFlight`(Apple) 설치 → 열기(로그인 화면 없음, 기기 계정 사용) → `앱` 목록에 `도우메트리: 사워도우 계산기`가 보이면 `설치`. 안 보이면 4번의 초대 메일 → `View in TestFlight` → `Accept` → `Install`. `코드 사용 (Redeem)`은 필요 없다. Xcode로 직접 설치한 빌드는 iCloud 개발 환경, TestFlight 빌드는 프로덕션 환경을 쓰므로 데이터가 서로 안 보이는 것이 정상이다. **번들 ID가 2026-09-11에 `com.narudoc.levaincalc` → `com.narudoc.doughmetry`로 바뀌었으므로 TestFlight 설치본은 옛 앱을 덮어쓰지 않고 별개 앱으로 깔린다** — 홈 화면에 옛 `사워도우 계산기`(Xcode로 직접 설치한 빌드)와 새 `도우메트리`가 나란히 보이면 정상이다. iCloud 컨테이너도 바뀌어 옛 레시피·베이킹 로그는 새 앱으로 넘어오지 않는다. 옮기려면 **옛 앱을 지우기 전에** 옛 앱의 레시피 탭에서 JSON 내보내기 → 새 앱에서 가져오기. 확인이 끝나면 옛 앱을 삭제하고, 옛 컨테이너에 남은 iCloud 사본은 `설정 > (내 이름) > iCloud > 저장 공간 관리`에서 지운다.
 7. 실기기 확인 목록 (여기가 첫 프로덕션 iCloud 환경 테스트다):
@@ -622,7 +624,7 @@ Apple 도움말 기준 진행 표시줄은 `1 앱 내 제어 및 기능` → 콘
 
 ## 부록 A. 처음부터 끝까지 체크리스트
 
-- [ ] 고정값 표: 심사 연락처 전화번호를 `+82 10-____-____` 자리에 국제 형식으로 채우기 (6-7에서 그대로 옮겨 적는다) · 공개 문의 이메일 결정 — 기본 `<Apple 계정 메일>`, 바꾸려면 표의 `grep`·`sed`
+- [ ] 고정값 표: 심사 연락처 전화번호를 `+82 10-____-____` 자리에 국제 형식으로 채우기 (6-7에서 그대로 옮겨 적는다)
 - [ ] 0장 도입부: 작업 트리 깨끗함 · origin과 같음 · Vitest·tsc·DoughmetryCore 테스트 통과
 - [ ] 0장 "한 번에 확인": 0-1 앱 안 개인정보·지원 링크 · 0-2 PrivacyInfo.xcprivacy · 0-3 암호화 키 · UIDeviceFamily `[1,2]` · iPad 네 방향 · 경고 0건
 - [ ] 0-9 iOS 17/18 UI 테스트(타깃 전체) 통과 (iPhone SE iOS17 · iPhone 15 iOS18 · iPad Air iOS18) + 손 확인 — 통과 못 하면 최소 버전 18.0으로 (0-9 5번)

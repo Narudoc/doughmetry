@@ -23,6 +23,7 @@
 /* Begin PBXFileReference section */
 		AB10000829AA000100000008 /* Doughmetry.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Doughmetry.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB10002029AA000100000020 /* DoughmetryUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DoughmetryUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB10004029AA000100000040 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -62,6 +63,7 @@
 			children = (
 				AB10000429AA000100000004 /* Doughmetry */,
 				AB10002129AA000100000021 /* DoughmetryUITests */,
+				AB10004029AA000100000040 /* Signing.xcconfig */,
 				AB10000729AA000100000007 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -210,6 +212,7 @@
 /* Begin XCBuildConfiguration section */
 		AB10001029AA000100000010 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = AB10004029AA000100000040 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -242,6 +245,7 @@
 		};
 		AB10001129AA000100000011 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = AB10004029AA000100000040 /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -272,7 +276,6 @@
 				CODE_SIGN_ENTITLEMENTS = Doughmetry/Doughmetry.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = XXXXXXXXXX;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Doughmetry-Info.plist";
@@ -303,7 +306,6 @@
 				CODE_SIGN_ENTITLEMENTS = Doughmetry/Doughmetry.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = XXXXXXXXXX;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Doughmetry-Info.plist";
@@ -332,7 +334,6 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = XXXXXXXXXX;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.narudoc.doughmetry.uitests;
@@ -350,7 +351,6 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = XXXXXXXXXX;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.narudoc.doughmetry.uitests;

@@ -23,6 +23,8 @@ Xcode 16+ 필요 (현재 Xcode 27.0으로 빌드·검증):
 open ios/Doughmetry.xcodeproj   # 또는 xcodebuild -project ios/Doughmetry.xcodeproj -scheme Doughmetry
 ```
 
+서명 팀 번호는 저장소에 두지 않는다 — [Signing.xcconfig](Signing.xcconfig)가 git에서 뺀 `ios/Signing.local.xcconfig`를 읽는다. 새로 받은 사본에서 실기기 빌드·아카이브를 하려면 그 파일에 `DEVELOPMENT_TEAM = (10자리 팀 번호)` 한 줄을 적는다(시뮬레이터 빌드·CI에는 없어도 된다). Xcode의 `Signing & Capabilities`에서 `Team`을 다시 고르면 번호가 `project.pbxproj`에 적힌다 — 그 변경은 커밋하지 않는다.
+
 코어 테스트:
 
 ```bash
@@ -58,7 +60,7 @@ xcodebuild test -project ios/Doughmetry.xcodeproj -scheme Doughmetry \
   - 조정 읽기·쓰기는 비동기(`coordinate(with:queue:)`)로 하고 제한 시간(읽기 60초·쓰기 30초)이 지나면 조정자를 취소한다 — 오프라인에서 내려받기를 끝없이 기다리며 '동기화 중'에 멈추지 않도록. 상태는 원인별로 알린다: 내려받는 중 / 내려받기 실패(메타데이터의 DownloadingError) / 연결 안 됨(제한 시간). 정리하지 못하고 보관 중인 충돌 판 수는 설정의 iCloud 항목에 보인다.
 - entitlement가 없거나 iCloud 미로그인이면 컨테이너 URL이 nil → 자동으로 로컬 전용 동작.
 - 진단 로그: 동기화·저장 실패와 AI 가져오기 결과는 통합 로그에 남는다([Diagnostics.swift](Doughmetry/Diagnostics.swift)의 `Log`). 기기를 Mac에 연결하고 Console.app에서 `subsystem:com.narudoc.doughmetry`로 거르면 `sync`·`storage`·`import`(AI 초안 시간 초과·기각 사유) 카테고리가 보인다(사용자에게서 받을 때는 sysdiagnose). 개수와 오류 도메인·코드만 남고 레시피 내용은 남지 않는다.
-- **iCloud (설정 완료)**: Signing & Capabilities에 iCloud Documents가 켜져 있고(2026-09-06, 팀 XXXXXXXXXX), 컨테이너는 개명에 맞춰 `iCloud.com.narudoc.doughmetry`로 바뀌었다. 새 App ID·컨테이너 모두 포털 등록 완료 — 2026-09-11 08:28 발급된 Xcode 관리 프로파일 `iOS Team Provisioning Profile: com.narudoc.doughmetry`의 엔타이틀먼트에 이 컨테이너가 들어 있다. 다른 Mac에서 열 때: 같은 팀(XXXXXXXXXX)이면 컨테이너가 이미 포털에 있으므로 `Signing & Capabilities > iCloud > Containers`의 새로고침(원형 화살표)으로 목록을 다시 읽으면 된다. 프로젝트가 열려 있고 자동 서명이 켜져 있으면 번들 ID·[Doughmetry.entitlements](Doughmetry/Doughmetry.entitlements) 변경만으로도 Xcode가 App ID와 컨테이너를 포털에 만들고 프로파일을 발급한다(2026-09-11 08:28이 그 경우 — 빌드 없이, `+` 없이; DerivedData의 `Logs/Update Signing` 로그에 `POST /v1/cloudContainers`가 남아 있다). iCloud 컨테이너는 포털에서 지울 수 없으므로 같은 팀에서 `+`를 쓸 일은 없다 — 목록이 비거나 빨간색이면 새로고침, 그래도 남으면 `Automatically manage signing`을 껐다 켠다. **다른 팀**에서는 이 프로젝트를 그대로 서명할 수 없다: App ID `com.narudoc.doughmetry`와 컨테이너 ID `iCloud.com.narudoc.doughmetry`는 Apple 전체에서 유일하고 이미 XXXXXXXXXX 소유라 거부된다 — 번들 ID와 entitlements의 컨테이너 ID를 둘 다 그 팀 것으로 바꿔야 한다. 시뮬레이터 빌드는 프로비저닝 프로파일이 필요 없고 ad-hoc(`-`) 서명만 하므로 등록을 트리거하지 않는다.
+- **iCloud (설정 완료)**: Signing & Capabilities에 iCloud Documents가 켜져 있고(2026-09-06), 컨테이너는 개명에 맞춰 `iCloud.com.narudoc.doughmetry`로 바뀌었다. 새 App ID·컨테이너 모두 포털 등록 완료 — 2026-09-11 08:28 발급된 Xcode 관리 프로파일 `iOS Team Provisioning Profile: com.narudoc.doughmetry`의 엔타이틀먼트에 이 컨테이너가 들어 있다. 다른 Mac에서 열 때: 같은 팀이면 컨테이너가 이미 포털에 있으므로 `Signing & Capabilities > iCloud > Containers`의 새로고침(원형 화살표)으로 목록을 다시 읽으면 된다. 프로젝트가 열려 있고 자동 서명이 켜져 있으면 번들 ID·[Doughmetry.entitlements](Doughmetry/Doughmetry.entitlements) 변경만으로도 Xcode가 App ID와 컨테이너를 포털에 만들고 프로파일을 발급한다(2026-09-11 08:28이 그 경우 — 빌드 없이, `+` 없이; DerivedData의 `Logs/Update Signing` 로그에 `POST /v1/cloudContainers`가 남아 있다). iCloud 컨테이너는 포털에서 지울 수 없으므로 같은 팀에서 `+`를 쓸 일은 없다 — 목록이 비거나 빨간색이면 새로고침, 그래도 남으면 `Automatically manage signing`을 껐다 켠다. **다른 팀**에서는 이 프로젝트를 그대로 서명할 수 없다: App ID `com.narudoc.doughmetry`와 컨테이너 ID `iCloud.com.narudoc.doughmetry`는 Apple 전체에서 유일하고 이미 이 팀 소유라 거부된다 — 번들 ID와 entitlements의 컨테이너 ID를 둘 다 그 팀 것으로 바꿔야 한다. 시뮬레이터 빌드는 프로비저닝 프로파일이 필요 없고 ad-hoc(`-`) 서명만 하므로 등록을 트리거하지 않는다.
 
 ## 도구 탭 (Phase 2)
 
