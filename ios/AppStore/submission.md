@@ -34,7 +34,7 @@
 | 마케팅 URL (선택) | 한국어 `https://narudoc.github.io/doughmetry/` (한국어 웹 계산기) / 영어 세 현지화는 `https://narudoc.github.io/doughmetry/support.html`(한/영) 또는 비움 — 웹 계산기는 한국어 화면뿐이다 |
 | 공개 문의처 (privacy.html · support.html) | `https://github.com/Narudoc/doughmetry/issues` — 메일 주소는 싣지 않는다(2026-12-25). 바꾸려면 `public/privacy.html`·`public/support.html`·`ios/AppStore/privacy-policy.md`를 함께 고친다. |
 | 심사 연락처 (App Review Information) | 이름(First) `<이름>` / 성(Last) `<성>` / 전화 `+82 10-____-____` ← **지금 채워 둘 것.** 국제 형식 필수 — `+`와 국가번호 없이 숫자만 넣으면 저장 거부. 이메일은 위 Apple 계정. |
-| 저작권 (Copyright) | `2026 <개발자 이름>` — ASC는 권리 보유자 이름을 요구하므로 개발 팀 이름과 맞춘다. 필명도 쓰려면 `2026 <개발자 이름> (Narudoc)`. © 기호는 자동. |
+| 저작권 (Copyright) | `2026 Narudoc` — 스토어 페이지에 공개되는 칸이라 실명 대신 필명을 쓴다(2026-12-25 변경). © 기호는 자동. |
 | 스크린샷 | iPhone 6.9형 `ios/AppStore/screenshots/{ko,en}/6.9-jpg/01-convert.jpg … 06-fiche.jpg` + 선택 `07-scale.jpg`(있으면 네 폴더 모두에 — 6-5에서 함께 올린다) (1320×2868) + iPad 13형 `ios/AppStore/screenshots/{ko,en}/13-jpg/` 같은 이름 (2064×2752). 0-13의 `capture-screenshots.sh`가 시뮬레이터에서 원본 해상도 JPEG(알파 없음)로 바로 찍는다 — 변환·업스케일 없음. 순서와 화면은 [listing.md](listing.md) 스크린샷 표 |
 
 ## 전체 흐름과 예상 소요 시간
@@ -525,7 +525,7 @@ Apple 도움말 기준 진행 표시줄은 `1 앱 내 제어 및 기능` → 콘
 2. `일반 앱 정보 (General App Information)`:
    - `앱 아이콘`: 빌드에서 자동.
    - `버전 (Version)`: `1.0` (빌드의 `CFBundleShortVersionString`과 같아야 함).
-   - `저작권 (Copyright)`: 고정값 표의 값 (`2026 <개발자 이름>`) — © 기호는 자동으로 붙는다.
+   - `저작권 (Copyright)`: 고정값 표의 값 (`2026 Narudoc`) — © 기호는 자동으로 붙는다.
    - `연령 등급`: 6-2에서 계산된 `4+` 표시.
 3. `앱 심사 정보 (App Review Information)`:
    - `로그인 필요 (Sign-in required)`: **체크 해제** (계정 없음).
